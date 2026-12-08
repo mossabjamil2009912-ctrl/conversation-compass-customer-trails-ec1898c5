@@ -938,7 +938,8 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false, customer
             {path === "com" && (!userMode || !comM) && !manualSys && <div className={userMode ? "grid grid-cols-1 gap-2" : "contents"}>{(["bill", "kwh", "diesel"] as const).map((m) => (
               <button key={m} type="button" onClick={() => { setComM(m); setKwhUnit("month"); setDnMode("preset"); setDaily(""); setDnPicked(false); setDnChosen(null); setValOk(false); clearResult(); }} className={`rounded-lg border font-semibold ${userMode ? "h-12 text-sm" : "px-2 py-1.5 text-xs"} ${comM === m ? "border-primary bg-primary/10 text-primary" : "bg-card"}`}>{userMode ? (m === "bill" ? "فاتورة شهرية (ريال)" : m === "kwh" ? "استهلاك (كيلووات)" : "استهلاك الديزل (لتر)") : m === "bill" ? "فاتورة" : m === "kwh" ? "استهلاك (ك.و)" : "الديزل"}</button>
             ))}{userMode && <button type="button" onClick={() => { setManualSys(true); setComM(null); clearResult(); }} className="h-12 rounded-lg border bg-card text-sm font-semibold">إدخال المنظومة</button>}</div>}
-            {userMode && path === "com" && manualSys && chosen.length === 0 && <ManualSystemForm items={items as ManualItem[]} onDone={(sel) => {
+            {userMode && path === "com" && manualSys && chosen.length === 0 && <ManualSystemForm items={items as ManualItem[]} onDone={(sel, prev) => {
+              setSrcInfo(prev); setSrcDone(!!prev);
               const pr = items.find((i) => i.key === sel.panel.key);
               setEqNeed(manualDaily(sel.panel.qty, panelWatt(pr?.name ?? "", F.panelW), F.sun)); setNightNeed(null); setLastEq(null);
               setDnPicked(true); setValOk(true);

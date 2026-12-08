@@ -4,10 +4,10 @@ import { useBackLayer } from "@/lib/use-back-layer";
 import { OFF_PCTS, type ExistingSource } from "@/lib/existing-source";
 
 // Commercial customer path: «ما هو مصدر الكهرباء الحالي لديك؟» — previous solar system or generator/grid.
-export function ExistingSourceStep({ onDone }: { onDone: (src: ExistingSource) => void }) {
-  const [mode, setMode] = useState<"prev" | "gen" | null>(null);
+export function ExistingSourceStep({ onDone, prevOnly }: { onDone: (src: ExistingSource) => void; prevOnly?: boolean }) {
+  const [mode, setMode] = useState<"prev" | "gen" | null>(prevOnly ? "prev" : null);
   const [f, setF] = useState({ panelW: "", panels: "", invKw: "", invs: "", batKwh: "", bats: "" });
-  useBackLayer(mode !== null, () => setMode(null));
+  useBackLayer(mode !== null && !prevOnly, () => setMode(null));
   const num = (v: string) => Number(v) || 0;
   const field = (k: keyof typeof f, ph: string) => (
     <input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value.replace(/[^\d.]/g, "") })} inputMode="decimal" placeholder={ph} aria-label={ph} className="h-12 w-full min-w-0 rounded-lg border bg-card px-2 text-center text-sm" />
