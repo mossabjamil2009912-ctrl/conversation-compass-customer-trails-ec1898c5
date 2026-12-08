@@ -17,6 +17,8 @@ import { HoursPicker } from "@/components/HoursPicker";
 import { dailyFromInput, dailyFromPeriodLoads, hourlyProfile, nightPctFromHours, nightPctFromLoads, operatingHoursCount, type HourPeriod, type KwhUnit } from "@/lib/load-hours";
 import { inverterOptions, inverterOptionsForLoad, buildSystem, groupBySize, brandOf, BRAND_LABEL, type InvPick } from "@/lib/sizing";
 import { markSteppedBack, useBackLayer } from "@/lib/use-back-layer";
+import { ExistingSourceStep } from "@/components/ExistingSourceStep";
+import { adjustNeed, adjustNightPct, describeSource, type ExistingSource } from "@/lib/existing-source";
 import { lvChoices, lvCatalogItem, lvBatOf, lvBatSizes, lvProtectionSwap, LV_BAT_LABELS, LV_SIZE_OF, type LvBatOpt } from "@/lib/lv-battery";
 import { applyStorage, hvCapacity, storageAvailable, STORAGE_LABELS, STORAGE_GROUPS, type StorageChoice, type StorageGroup } from "@/lib/storage";
 import { extraBundles, isExtraKey, MOUNT_PREFIX, offersExtras, type ExtraSel } from "@/lib/extra-bundles";
@@ -482,6 +484,12 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false, customer
   const [periods, setPeriods] = useState<HourPeriod[]>([{ from: 8, to: 22 }]);
   // User mode follows the bot: value → day/night → result; the day/night button runs the quote.
   const [dnPicked, setDnPicked] = useState(false);
+  // Commercial customer path: existing source (previous solar or generator/grid) asked right after the consumption value.
+  const [srcInfo, setSrcInfo] = useState<ExistingSource | null>(null);
+  const [srcDone, setSrcDone] = useState(false);
+  const [srcAfter, setSrcAfter] = useState<(() => void) | null>(null);
+  const srcNote = userMode && path === "com" && srcDone ? describeSource(srcInfo) : "";
+  const qNotes = [notes, srcNote].filter(Boolean).join("\n");
   const [dnChosen, setDnChosen] = useState<number | "hours" | null>(null);
   const [go, setGo] = useState(0);
   const [presetTitle, setPresetTitle] = useState("");
@@ -604,7 +612,7 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false, customer
   const [previewErr, setPreviewErr] = useState<string | null>(null);
   const teamAutosave = useRef(createQuoteAutosaver<Awaited<ReturnType<typeof saveQuote>>>());
   const ensureTeamQuote = async (src: Line[]) => {
-    const data = { pw, customer_id: null, customer_name: cust.name || null, phone: cust.phone || smsPhone || null, city: cust.city || null, notes: notes || null, items: src };
+    const data = { pw, customer_id: null, customer_name: cust.name || null, phone: cust.phone || smsPhone || null, city: cust.city || null, notes: qNotes || null, items: src };
     const saved = await teamAutosave.current.ensure(userMode && !customerMode, JSON.stringify(data), () => save({ data }));
     if (saved) { setNo(saved.quote_no); void refetchQ(); }
     return saved;
@@ -619,12 +627,12 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false, customer
       const saved = await ensureTeamQuote(src);
       const num = saved?.quote_no ?? no ?? "ACTES-Q-" + Date.now().toString().slice(-6);
       const url = "";
-      const { css, html } = await quoteDoc(num, cust, src, notes);
+      const { css, html } = await quoteDoc(num, cust, src, qNotes);
       const doc = `<!doctype html><html dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=760"><style>body{margin:0;background:#fff;padding:6mm 0}${css}</style></head><body>${html}<style>body{touch-action:pan-x pan-y}.zb{position:fixed;bottom:10px;left:10px;display:flex;gap:6px;z-index:9}.zb button{width:38px;height:38px;border-radius:50%;border:0;background:#1f1f21;color:#fff;font:bold 18px sans-serif;opacity:.85}@media print{.zb{display:none}}</style><div class="zb"><button data-z="in">+</button><button data-z="out">−</button><button data-z="fit">⤢</button></div><script>(function(){var q=document.querySelector(".qt"),s=1,b=1;function fit(){q.style.zoom="";var r=document.documentElement.clientWidth/q.offsetWidth;b=r<1?r:1}function ap(){s=Math.min(5,Math.max(1,s));q.style.zoom=String(b*s)}function f(){fit();ap()}f();addEventListener("resize",f);document.querySelector(".zb").addEventListener("click",function(e){var z=e.target.getAttribute("data-z");if(z==="in")s*=1.25;else if(z==="out")s/=1.25;else if(z==="fit")s=1;ap()});var d0=0,s0=1;function dist(t){return Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY)}addEventListener("touchstart",function(e){if(e.touches.length===2){d0=dist(e.touches);s0=s}},{passive:true});addEventListener("touchmove",function(e){if(e.touches.length===2&&d0){e.preventDefault();s=s0*dist(e.touches)/d0;ap()}},{passive:false});addEventListener("touchend",function(e){if(e.touches.length<2)d0=0})})()</script></body></html>`;
             setPreview({ url, name: `عرض سعر ${num} - ${cust.name || "عميل"}.pdf`, html: doc });
       if (userMode) {
         setPreviewPdf(null); setPreviewErr(null);
-        quotePdfBase64(num, cust, src, notes).then((b64) => setPreviewPdf(new Blob([Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))], { type: "application/pdf" })))
+        quotePdfBase64(num, cust, src, qNotes).then((b64) => setPreviewPdf(new Blob([Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))], { type: "application/pdf" })))
           .catch((e: Error) => setPreviewErr("تعذر تجهيز الملف: " + e.message));
       }
       setGenerated(true); setMsg(null);
@@ -650,7 +658,7 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false, customer
     setBusy(true); setMsg(null);
     try {
       const num = no ?? "ACTES-Q-" + Date.now().toString().slice(-6);
-      const b64 = await quotePdfBase64(num, cust, chosen, notes);
+      const b64 = await quotePdfBase64(num, cust, chosen, qNotes);
       const to = customers.find((c) => c.id === toId);
       await sendA({ data: { pw, id: toId, text: `عرض سعر ${num}`, file_name: `عرض سعر ${num} - ${cust.name || "..........."}.pdf`, mime: "application/pdf", b64 } });
       setShare(false); setMsg(`تم إرسال عرض السعر إلى ${to?.name || to?.phone}`);
@@ -676,7 +684,7 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false, customer
     setBusy(true); setMsg(null);
     try {
       const num = no ?? "ACTES-Q-" + Date.now().toString().slice(-6);
-      const b64 = await quotePdfBase64(num, cust, chosen, notes);
+      const b64 = await quotePdfBase64(num, cust, chosen, qNotes);
       if (ph) {
         const { url } = await upPdf({ data: { pw, file_name: `عرض سعر ${num}.pdf`, b64 } });
         const wa = `https://wa.me/${ph}?text=${encodeURIComponent(`عرض سعر ${num} — ACTES\n${url}`)}`;
@@ -718,7 +726,8 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false, customer
     // User mode: day/night is asked after the inverter, right before battery/storage.
     if (userMode && dnLate && !dnPicked && nightPctOverride == null && !pendPick) { setPendPick(p); return; }
     setPendPick(null);
-    const pct = nightPctOverride ?? effectiveNightPct;
+    const pct0 = nightPctOverride ?? effectiveNightPct;
+    const pct = userMode && eq.type === "com" ? adjustNightPct(eq.need, pct0, srcInfo) : pct0;
     const sys = buildSystem(eq.template, items as EqItem[], eq.need, pct, p);
     setNightNeed((eq.need * pct) / 100); setEqNeed(eq.need);
     setLastEq(eq); setEq(null);
@@ -812,6 +821,7 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false, customer
       unPick(); return;
     }
     if (pendPick) { setPendPick(null); return; }
+    if (srcAfter && !srcDone) { if (srcInfo === null) { setSrcAfter(null); setDnPicked(false); setValOk(false); return; } }
     if (manualSys) { setManualSys(false); setDnPicked(false); setValOk(false); return; }
     if (eq) {
       if (brandPick) return setBrandPick(null);
@@ -819,12 +829,13 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false, customer
       if (loadOpts) return setLoadOpts(null);
       if (invMode) return setInvMode(null);
       if (eq.type === "com" && volt) return setVolt(null);
-      setEq(null); unPick(); if (dnLate) { setDnLate(false); setValOk(false); } return;
+      setEq(null); unPick(); if (dnLate) { setDnLate(false); setValOk(false); if (srcAfter) { setSrcDone(false); setSrcInfo(null); setValOk(true); setDnPicked(true); } } return;
     }
     if (invs) { if (invKw) return setInvKw(null); setInvs(null); unPick(); return; }
     if (dnPicked) return unPick();
     if (dnMode === "hours" && dnChosen !== "hours" && !(path === "com" && comM === "kwh" && kwhUnit === "hour")) return setDnMode("preset");
-    if (valOk) return setValOk(false);
+    if (valOk && srcAfter && srcDone) { setSrcDone(false); setSrcInfo(null); setDnPicked(true); return; }
+    if (valOk) { setSrcAfter(null); return setValOk(false); }
     if (path === "com" && comM && med === "sized") { setPath(null); setComM(null); setKwhUnit("month"); setDnMode("preset"); setDaily(""); setValOk(false); setMed("flow"); return; }
     if (path === "com" && comM) { setComM(null); setKwhUnit("month"); setDnMode("preset"); setDaily(""); return; }
     setPath(null); setComM(null); setKwhUnit("month"); setDnMode("preset"); setDaily("");
@@ -948,7 +959,7 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false, customer
               <button type="button" onClick={() => setDnMode("hours")} className={`rounded-lg border px-2 py-1.5 text-xs font-semibold ${useHours ? "border-primary bg-primary/10 text-primary" : "bg-card"}`}>حسب ساعات التشغيل</button>
             )}
             {(path === "res" || (path === "com" && comM)) && (
-              <form ref={formRef} onSubmit={(e) => { e.preventDefault(); const n = Number(daily); if (!(n > 0)) return; if (useHours && opHours === 0) return setMsg("حدد فترة تشغيل صالحة"); setInvKw(null); const opts = path === "res" ? optionsForResBill(n, kwhPrice) : optionsForCom(comM ?? "bill", n, kwhPrice, kwhUnit, opHours); setEq(null); const rec0 = opts[0]; if (rec0 && F.mode === "eq" && eqEligible(rec0)) { setTiers(null); setInvs(null); setLoadKw(""); setVolt(null); setLoadOpts(null); setBrandSel(null); setBrandPick(null); setInvMode(null); setLastEq(null); return setEq({ need: dailyNeed(path ?? "res", comM ?? "bill", n, kwhPrice, kwhUnit, opHours), three: path === "com" || (rec0.type === "com" && templateOf(rec0).some(([k]) => /_3P/.test(k))), template: templateOf(rec0), type: path === "com" ? "com" : rec0.type ?? "res" }); } const ic = F.mode === "eq" ? inverterChoices(opts) : []; if (ic.length) { setTiers(null); setInvs(ic); return; } setInvs(null); const t = tiersFrom(opts); if (!t) { setTiers(null); return setMsg("لا توجد منظومة مناسبة — يُحوّل للموظف المختص"); } showTiers(t); }} className={userMode ? (dnPicked || (dnLate && valOk) ? "hidden" : "flex flex-col gap-3") : "flex items-center gap-1"}>
+              <form ref={formRef} onSubmit={(e) => { e.preventDefault(); const n0 = Number(daily); if (!(n0 > 0)) return; if (useHours && opHours === 0) return setMsg("حدد فترة تشغيل صالحة"); const askSrc = userMode && path === "com"; const need0 = dailyNeed(path ?? "res", comM ?? "bill", n0, kwhPrice, kwhUnit, opHours); const need1 = askSrc ? adjustNeed(need0, srcInfo, F.sun) : need0; if (askSrc && srcInfo && !(need1 > 0.01)) { setEq(null); setInvs(null); setTiers(null); return setMsg("منظومتك الحالية تكفي احتياجك — يُحوّل للموظف المختص للتوسعة"); } const n = need0 > 0 ? n0 * need1 / need0 : n0; setInvKw(null); const opts = path === "res" ? optionsForResBill(n, kwhPrice) : optionsForCom(comM ?? "bill", n, kwhPrice, kwhUnit, opHours); setEq(null); const rec0 = opts[0]; if (rec0 && F.mode === "eq" && eqEligible(rec0)) { setTiers(null); setInvs(null); setLoadKw(""); setVolt(null); setLoadOpts(null); setBrandSel(null); setBrandPick(null); setInvMode(null); setLastEq(null); return setEq({ need: dailyNeed(path ?? "res", comM ?? "bill", n, kwhPrice, kwhUnit, opHours), three: path === "com" || (rec0.type === "com" && templateOf(rec0).some(([k]) => /_3P/.test(k))), template: templateOf(rec0), type: path === "com" ? "com" : rec0.type ?? "res" }); } const ic = F.mode === "eq" ? inverterChoices(opts) : []; if (ic.length) { setTiers(null); setInvs(ic); return; } setInvs(null); const t = tiersFrom(opts); if (!t) { setTiers(null); return setMsg("لا توجد منظومة مناسبة — يُحوّل للموظف المختص"); } showTiers(t); }} className={userMode ? (dnPicked || (dnLate && valOk) ? "hidden" : "flex flex-col gap-3") : "flex items-center gap-1"}>
                 {userMode && !valOk && path === "com" && comM === "kwh" && (
                   <div className="grid grid-cols-3 gap-2">
                     {([["month", "شهري (ك.و/شهر)"], ["day", "يومي (ك.و/يوم)"], ["hour", "بالساعة (ك.و حمل)"]] as const).map(([u, l]) => (
@@ -961,7 +972,7 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false, customer
                 {userMode && !valOk && path === "com" && comM === "kwh" && kwhUnit === "hour" && (
                   <HoursPicker withLoads periods={periods} onChange={(n) => { setPeriods(n); const h = operatingHoursCount(n); const d = dailyFromPeriodLoads(n); setDaily(h > 0 && d > 0 && n.every((q) => (q.kw ?? 0) > 0) ? String(d / h) : ""); setDnPicked(false); setDnChosen(null); clearResult(); setEq(null); setInvs(null); }} />
                 )}
-                {userMode && !valOk && <Button data-continue type="button" disabled={!(Number(daily) > 0) || (path === "com" && comM === "kwh" && kwhUnit === "hour" && opHours === 0)} onClick={() => { setValOk(true); const n = Number(daily); const isHr = path === "com" && comM === "kwh" && kwhUnit === "hour"; const o = path === "res" ? optionsForResBill(n, kwhPrice) : optionsForCom(comM ?? "bill", n, kwhPrice, kwhUnit, opHours); const late = !!o[0] && F.mode === "eq" && eqEligible(o[0]); setDnLate(late); setPendPick(null); if (isHr) { setDnMode("hours"); setDnPicked(true); setGo((g) => g + 1); } else if (late) setGo((g) => g + 1); }} className="h-12 text-base font-bold">متابعة</Button>}
+                {userMode && !valOk && <Button data-continue type="button" disabled={!(Number(daily) > 0) || (path === "com" && comM === "kwh" && kwhUnit === "hour" && opHours === 0)} onClick={() => { const cont = () => { setValOk(true); const n = Number(daily); const isHr = path === "com" && comM === "kwh" && kwhUnit === "hour"; const o = path === "res" ? optionsForResBill(n, kwhPrice) : optionsForCom(comM ?? "bill", n, kwhPrice, kwhUnit, opHours); const late = !!o[0] && F.mode === "eq" && eqEligible(o[0]); setDnLate(late); setPendPick(null); if (isHr) { setDnMode("hours"); setDnPicked(true); setGo((g) => g + 1); } else if (late) setGo((g) => g + 1); }; if (path === "com") { setSrcDone(false); setSrcInfo(null); setSrcAfter(() => cont); setValOk(true); setDnPicked(true); return; } cont(); }} className="h-12 text-base font-bold">متابعة</Button>}
                 {userMode ? valOk && <>
                   <div className="text-sm font-bold">اختر نسبة الاستهلاك</div>
                   <div className="text-xs text-muted-foreground">اختر النسبة الأقرب لاستخدامك بين النهار والليل (إذا استخدامك بالليل أكثر، نقترح لك منظومة ببطاريات أكبر)</div>
@@ -995,6 +1006,10 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false, customer
                 <button type="button" onClick={() => setKwhEdit(null)} className="rounded-lg bg-muted px-2 py-1">إلغاء</button></>}
           </div>
         </div>
+        {userMode && path === "com" && srcAfter && !srcDone && (
+          <ExistingSourceStep onDone={(src) => { setSrcInfo(src); setSrcDone(true); const f = srcAfter; setDnPicked(false); f?.(); }} />
+        )}
+        {userMode && path === "com" && srcDone && srcInfo && <div className="rounded-lg bg-muted/40 p-2 text-center text-xs text-muted-foreground">{describeSource(srcInfo)}</div>}
         {userMode && pendPick && !dnPicked && (
           <div className="flex flex-col gap-3 text-center">
             <div className="text-sm font-bold">اختر نسبة الاستهلاك</div>
@@ -1210,7 +1225,7 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false, customer
           {askName && <CustomerNameGate initial={cust.name} onCancel={() => setAskName(false)} onDone={async (name) => { setCust((c) => ({ ...c, name })); await ensureCustomerQuote(name); setAskName(false); setOpenAfterSave(true); }} />}
           {(customerMode || smsPhone !== null) &&           <button type="button" onClick={() => { if (customerMode && !(cQuote && cQuote.sig === chosenSig && cust.name.trim())) { setAskName(true); return; } void generate(chosen, true); }} disabled={busy} className="rounded-xl bg-primary px-3 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy ? "جارٍ الإنشاء..." : "عرض السعر"}</button>}
           {msg && <p role="status" className="text-center text-xs font-semibold text-primary">{msg}</p>}
-          <UserReports manual={manualSys} pw={pw} ensureQuote={customerMode ? ensureCustomerQuote : undefined} presetName={cust.name} gate={!customerMode && smsPhone === null ? <PhoneGate onDone={(ph) => { smsSent.phone = null; setSmsPhone(ph); }} onSkip={customerMode ? undefined : () => setSmsPhone("")} /> : undefined} customerMode={customerMode} smsPhone={smsPhone} quotePdf={async () => { const src = orderLines(chosen, catOfLine); const saved = await ensureTeamQuote(src); return Uint8Array.from(atob(await quotePdfBase64(saved?.quote_no ?? no ?? "ACTES-Q-" + Date.now().toString().slice(-6), cust, src, notes)), (ch) => ch.charCodeAt(0)); }} lines={chosen.map((l) => ({ key: l.key, name: l.name, qty: l.qty, price: l.price, category: catOfKey(l.key), specs: l.specs }))} total={total} dailyKwh={reportDaily} loads={reportLoads} city={cust.city} customer={cust.name} />
+          <UserReports manual={manualSys} pw={pw} ensureQuote={customerMode ? ensureCustomerQuote : undefined} presetName={cust.name} gate={!customerMode && smsPhone === null ? <PhoneGate onDone={(ph) => { smsSent.phone = null; setSmsPhone(ph); }} onSkip={customerMode ? undefined : () => setSmsPhone("")} /> : undefined} customerMode={customerMode} smsPhone={smsPhone} quotePdf={async () => { const src = orderLines(chosen, catOfLine); const saved = await ensureTeamQuote(src); return Uint8Array.from(atob(await quotePdfBase64(saved?.quote_no ?? no ?? "ACTES-Q-" + Date.now().toString().slice(-6), cust, src, qNotes)), (ch) => ch.charCodeAt(0)); }} lines={chosen.map((l) => ({ key: l.key, name: l.name, qty: l.qty, price: l.price, category: catOfKey(l.key), specs: l.specs }))} total={total} dailyKwh={reportDaily} loads={reportLoads} city={cust.city} customer={cust.name} />
           {(customerMode || smsPhone !== null) && <button type="button" onClick={startOver} className="rounded-xl border px-3 py-3 text-sm font-bold">الرجوع للبداية</button>}
         </div> : <>
         {!userMode && <select value={custId ?? ""} onChange={(e) => pickCustomer(e.target.value)} className="rounded-md border bg-background px-2 py-1 text-xs">
