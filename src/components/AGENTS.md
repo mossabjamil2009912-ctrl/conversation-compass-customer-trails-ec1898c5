@@ -1,0 +1,2 @@
+- Hidden customer-path pages auto-advance forward but step back past themselves after Back (`steppedBackRecently`). Why: Back moves one visible step.
+- «إدخال المنظومة» (`ManualSystemForm`, `manual-system.ts`) reuses `loadPreset` for auto-rules, extras and studies (daily kWh = kWp × `F.sun`). Why: one pricing engine for every path.
