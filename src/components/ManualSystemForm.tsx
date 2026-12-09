@@ -44,7 +44,7 @@ export function ManualSystemForm({ items, onDone }: { items: ManualItem[]; onDon
       <Row title="الإنفرترات" opts={manualOptions(items, MANUAL_CATS.inverter)} value={s.inverter.key} qty={s.inverter.qty} onKey={(k) => setS({ ...s, inverter: { ...s.inverter, key: k } })} onQty={(q) => setS({ ...s, inverter: { ...s.inverter, qty: q } })} />
       <Row title="البطاريات" none="بدون بطاريات" opts={manualOptions(items, MANUAL_CATS.battery)} value={bat.key} qty={bat.qty} onKey={(k) => setS({ ...s, battery: k ? { ...bat, key: k } : null })} onQty={(q) => setS({ ...s, battery: { ...bat, qty: q } })} />
       <button type="button" disabled={!manualValid(s)} onClick={() => onDone(s, null)} className="h-12 rounded-lg bg-primary text-sm font-bold text-primary-foreground disabled:opacity-40">متابعة</button>
-      <button type="button" disabled={!manualValid(s)} onClick={() => setAskPrev(true)} className="h-12 rounded-lg border bg-card text-sm font-semibold disabled:opacity-40">🔆 لدي منظومة سابقة (إن وجد)</button>
+      <button type="button" disabled={!manualValid(s)} onClick={() => setAskPrev(true)} className="h-12 rounded-lg border bg-card text-sm font-semibold disabled:opacity-40">لدي منظومة سابقة (إن وجد)</button>
     </div>
   );
 }

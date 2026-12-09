@@ -4,7 +4,7 @@ import { useBackLayer } from "@/lib/use-back-layer";
 import { OFF_PCTS, type ExistingSource } from "@/lib/existing-source";
 
 // Commercial customer path: «ما هو مصدر الكهرباء الحالي لديك؟» — previous solar system or generator/grid.
-export function ExistingSourceStep({ onDone, prevOnly }: { onDone: (src: ExistingSource) => void; prevOnly?: boolean }) {
+export function ExistingSourceStep({ onDone, prevOnly }: { onDone: (src: ExistingSource | null) => void; prevOnly?: boolean }) {
   const [mode, setMode] = useState<"prev" | "gen" | null>(prevOnly ? "prev" : null);
   const [f, setF] = useState({ panelW: "", panels: "", invKw: "", invs: "", batKwh: "", bats: "" });
   useBackLayer(mode !== null && !prevOnly, () => setMode(null));
@@ -21,7 +21,7 @@ export function ExistingSourceStep({ onDone, prevOnly }: { onDone: (src: Existin
       <div className="text-xs text-muted-foreground">نصمم لك المنظومة حسب النسبة التي تريد أن تغطيها الطاقة الشمسية</div>
       <div className="grid gap-2">
         {OFF_PCTS.map((p) => (
-          <Button key={p} type="button" variant="outline" className="h-12 text-sm font-bold" onClick={() => onDone({ kind: "gen", pct: p })}>{p === 100 ? "✅ الاستغناء نهائياً (100٪)" : `الاستغناء بنسبة ${p}٪`}</Button>
+          <Button key={p} type="button" variant="outline" className="h-12 text-sm font-bold" onClick={() => onDone({ kind: "gen", pct: p })}>{p === 100 ? "الاستغناء نهائياً (100٪)" : `الاستغناء بنسبة ${p}٪`}</Button>
         ))}
       </div>
     </div>
@@ -43,8 +43,9 @@ export function ExistingSourceStep({ onDone, prevOnly }: { onDone: (src: Existin
     <div className="flex flex-col gap-3 text-center">
       <div className="text-sm font-bold">ما هو مصدر الكهرباء الحالي لديك؟</div>
       <div className="grid gap-2">
-        <Button type="button" variant="outline" className="h-12 text-sm font-bold" onClick={() => setMode("prev")}>🔆 لدي منظومة شمسية سابقة</Button>
-        <Button type="button" variant="outline" className="h-12 text-sm font-bold" onClick={() => setMode("gen")}>⚙️ أعتمد على مولد أو كهرباء عمومية</Button>
+        <Button type="button" variant="outline" className="h-12 text-sm font-bold" onClick={() => setMode("prev")}>لدي منظومة سابقة</Button>
+        <Button type="button" variant="outline" className="h-12 text-sm font-bold" onClick={() => setMode("gen")}>لدي مولد أو كهرباء</Button>
+        <Button type="button" variant="outline" className="h-12 text-sm font-bold" onClick={() => onDone(null)}>لا يوجد</Button>
       </div>
     </div>
   );
