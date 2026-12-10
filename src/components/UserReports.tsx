@@ -81,7 +81,7 @@ export function UserReports({ lines, total, dailyKwh, loads, city, customer, quo
   };
   const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const [view, setView] = useState<View | null>(null);
-  const [sldTheme, setSldTheme] = useState<SldTheme>("dark");
+  const [sldTheme, setSldTheme] = useState<SldTheme>("light");
   const [sldOrient, setSldOrient] = useState<SldOrientation>("landscape");
   const who = (customer || company || "Customer").trim();
   const batteryCapex = lines.filter((l) => l.category === "batteries").reduce((s, l) => s + (l.price ?? 0) * l.qty, 0);
@@ -104,9 +104,9 @@ export function UserReports({ lines, total, dailyKwh, loads, city, customer, quo
     return buildReport(who, { ...spec!, dailyKwh: L.d, loads: L.l, pitch: p }, site, new Date(), items);
   };
   const sld = () => run(async () => {
-    setSldTheme("dark"); setSldOrient("landscape");
+    setSldTheme("light"); setSldOrient("landscape");
     const { buildSld } = await import("@/lib/sld-pdf");
-    pdfView("مخطط SLD", await buildSld(who, spec!, new Date(), items, { theme: "dark", orientation: "landscape" }), `${who}_SLD.pdf`, true);
+    pdfView("مخطط SLD", await buildSld(who, spec!, new Date(), items, { theme: "light", orientation: "landscape" }), `${who}_SLD.pdf`, true);
   });
   const updateSld = (nextTheme: SldTheme, nextOrient: SldOrientation) => run(async () => {
     setSldTheme(nextTheme); setSldOrient(nextOrient);

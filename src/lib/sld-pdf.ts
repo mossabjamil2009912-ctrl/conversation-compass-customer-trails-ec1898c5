@@ -60,7 +60,7 @@ function panelIcon(c: C, x: number, y: number) {
 }
 
 export async function buildSld(name: string, spec: SystemSpec, when = new Date(), items: ReportItems = {}, options: SldOptions = {}): Promise<Uint8Array> {
-  const pal = PALETTES[options.theme ?? "dark"];
+  const pal = PALETTES[options.theme ?? "light"];
   const orientation = options.orientation ?? "landscape";
   const q = sldData(spec, items), { d, plan } = q;
   const doc = await PDFDocument.create();
