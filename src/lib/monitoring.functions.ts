@@ -1,0 +1,82 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+const Pw = z.string().max(200);
+async function admin(pw: string) {
+  const { validCustomerSettingsPassword } = await import("./customer-link.server");
+  if (!validCustomerSettingsPassword(pw, process.env["DASHBOARD_PASSWORD"])) throw new Error("كلمة المرور غير صحيحة");
+}
+const BrandZ = z.enum(["deye", "solis"]);
+const Link = z.object({ pw: Pw, brand: BrandZ, stationId: z.string().trim().min(1, "اكتب رقم المحطة").max(60), serial: z.string().trim().max(60).default("") });
+
+async function details(ids: string[]) {
+  const { supabaseAdmin: db } = await import("@/lib/db.server");
+  if (!ids.length) return { latest: [], days: [], alerts: [] };
+  const since = new Date(Date.now() - 31 * 864e5).toISOString().slice(0, 10);
+  const [latest, days, alerts] = await Promise.all([
+    Promise.all(ids.map(async (id) => (await db.from("system_readings").select("system_id, ts, pv_kw, load_kw, grid_kw, soc, battery_v, day_pv_kwh").eq("system_id", id).order("ts", { ascending: false }).limit(1).maybeSingle()).data)),
+    db.from("system_daily").select("system_id, day, pv_kwh, expected_kwh").in("system_id", ids).gte("day", since).order("day"),
+    db.from("system_alerts").select("id, system_id, kind, detail, opened_at").in("system_id", ids).is("resolved_at", null),
+  ]);
+  return { latest: latest.filter((x) => x != null), days: days.data ?? [], alerts: alerts.data ?? [] };
+}
+
+/** The signed-in customer's own linked systems (matched by their registered phone). */
+export const mySystems = createServerFn({ method: "POST" }).handler(async () => {
+  const { quoteSession } = await import("./quote-access.server");
+  const s = await quoteSession(process.env["QUOTE_SESSION_SECRET"]);
+  if (!s.data.customer || !s.data.phone) return { systems: [], latest: [], days: [], alerts: [] };
+  const { storedPhone } = await import("./support-channel");
+  const { supabaseAdmin: db } = await import("@/lib/db.server");
+  const { data } = await db.from("monitored_systems").select("id, brand, expected_daily_kwh, tariff_per_kwh, last_seen_at").eq("customer_phone", storedPhone(s.data.phone)).eq("active", true);
+  const systems = data ?? [];
+  return { systems, ...(await details(systems.map((x) => x.id))) };
+});
+
+export const adminSystems = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ pw: Pw }).parse(d))
+  .handler(async ({ data }) => {
+    await admin(data.pw);
+    const { supabaseAdmin: db } = await import("@/lib/db.server");
+    const { data: rows } = await db.from("monitored_systems").select("*").order("created_at", { ascending: false }).limit(500);
+    const systems = rows ?? [];
+    return { systems, ...(await details(systems.map((x) => x.id))) };
+  });
+
+export const adminTestSystem = createServerFn({ method: "POST" })
+  .inputValidator((d) => Link.parse(d))
+  .handler(async ({ data }) => {
+    await admin(data.pw);
+    const { readSystem } = await import("./telemetry/poll.server");
+    try { return { ok: true as const, reading: await readSystem(data.brand, data.stationId, data.serial) }; }
+    catch (e) { console.error("telemetry test", e); return { ok: false as const, error: e instanceof Error ? e.message : "تعذر الاتصال" }; }
+  });
+
+export const adminSaveSystem = createServerFn({ method: "POST" })
+  .inputValidator((d) => Link.extend({
+    phone: z.string().max(30), name: z.string().trim().max(120).default(""),
+    expectedDailyKwh: z.number().nonnegative().max(100000).nullable(), tariff: z.number().nonnegative().max(1000).default(0),
+  }).parse(d))
+  .handler(async ({ data }) => {
+    await admin(data.pw);
+    const { normalizeYemeniPhone } = await import("./study-sms");
+    const { storedPhone } = await import("./support-channel");
+    const phone = normalizeYemeniPhone(data.phone);
+    if (!phone) throw new Error("رقم الجوال غير صحيح");
+    const { supabaseAdmin: db } = await import("@/lib/db.server");
+    const { error } = await db.from("monitored_systems").upsert({
+      customer_phone: storedPhone(phone), customer_name: data.name, brand: data.brand, station_id: data.stationId, serial: data.serial,
+      expected_daily_kwh: data.expectedDailyKwh, tariff_per_kwh: data.tariff, active: true,
+    }, { onConflict: "brand,station_id" });
+    if (error) throw new Error("تعذر الحفظ");
+    return { ok: true };
+  });
+
+export const adminRemoveSystem = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ pw: Pw, id: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => {
+    await admin(data.pw);
+    const { supabaseAdmin: db } = await import("@/lib/db.server");
+    await db.from("monitored_systems").delete().eq("id", data.id);
+    return { ok: true };
+  });

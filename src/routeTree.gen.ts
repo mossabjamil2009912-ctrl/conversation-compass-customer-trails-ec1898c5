@@ -41,6 +41,7 @@ import { Route as ApiPublicDesktopAppRouteImport } from './routes/api/public/des
 import { Route as ApiPublicHeaderImageRouteImport } from './routes/api/public/header-image'
 import { Route as ApiPublicJobsGithubBackupRouteImport } from './routes/api/public/jobs/github-backup'
 import { Route as ApiPublicJobsStudySmsRouteImport } from './routes/api/public/jobs/study-sms'
+import { Route as ApiPublicJobsTelemetryPollRouteImport } from './routes/api/public/jobs/telemetry-poll'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -206,6 +207,12 @@ const ApiPublicJobsStudySmsRoute = ApiPublicJobsStudySmsRouteImport.update({
   path: '/api/public/jobs/study-sms',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicJobsTelemetryPollRoute =
+  ApiPublicJobsTelemetryPollRouteImport.update({
+    id: '/api/public/jobs/telemetry-poll',
+    path: '/api/public/jobs/telemetry-poll',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -240,6 +247,7 @@ export interface FileRoutesByFullPath {
   '/api/public/header-image': typeof ApiPublicHeaderImageRoute
   '/api/public/jobs/github-backup': typeof ApiPublicJobsGithubBackupRoute
   '/api/public/jobs/study-sms': typeof ApiPublicJobsStudySmsRoute
+  '/api/public/jobs/telemetry-poll': typeof ApiPublicJobsTelemetryPollRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -273,6 +281,7 @@ export interface FileRoutesByTo {
   '/api/public/header-image': typeof ApiPublicHeaderImageRoute
   '/api/public/jobs/github-backup': typeof ApiPublicJobsGithubBackupRoute
   '/api/public/jobs/study-sms': typeof ApiPublicJobsStudySmsRoute
+  '/api/public/jobs/telemetry-poll': typeof ApiPublicJobsTelemetryPollRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -308,6 +317,7 @@ export interface FileRoutesById {
   '/api/public/header-image': typeof ApiPublicHeaderImageRoute
   '/api/public/jobs/github-backup': typeof ApiPublicJobsGithubBackupRoute
   '/api/public/jobs/study-sms': typeof ApiPublicJobsStudySmsRoute
+  '/api/public/jobs/telemetry-poll': typeof ApiPublicJobsTelemetryPollRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -344,6 +354,7 @@ export interface FileRouteTypes {
     | '/api/public/header-image'
     | '/api/public/jobs/github-backup'
     | '/api/public/jobs/study-sms'
+    | '/api/public/jobs/telemetry-poll'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -377,6 +388,7 @@ export interface FileRouteTypes {
     | '/api/public/header-image'
     | '/api/public/jobs/github-backup'
     | '/api/public/jobs/study-sms'
+    | '/api/public/jobs/telemetry-poll'
   id:
     | '__root__'
     | '/'
@@ -411,6 +423,7 @@ export interface FileRouteTypes {
     | '/api/public/header-image'
     | '/api/public/jobs/github-backup'
     | '/api/public/jobs/study-sms'
+    | '/api/public/jobs/telemetry-poll'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -444,6 +457,7 @@ export interface RootRouteChildren {
   ApiPublicHeaderImageRoute: typeof ApiPublicHeaderImageRoute
   ApiPublicJobsGithubBackupRoute: typeof ApiPublicJobsGithubBackupRoute
   ApiPublicJobsStudySmsRoute: typeof ApiPublicJobsStudySmsRoute
+  ApiPublicJobsTelemetryPollRoute: typeof ApiPublicJobsTelemetryPollRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -672,6 +686,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsStudySmsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/telemetry-poll': {
+      id: '/api/public/jobs/telemetry-poll'
+      path: '/api/public/jobs/telemetry-poll'
+      fullPath: '/api/public/jobs/telemetry-poll'
+      preLoaderRoute: typeof ApiPublicJobsTelemetryPollRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -718,6 +739,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHeaderImageRoute: ApiPublicHeaderImageRoute,
   ApiPublicJobsGithubBackupRoute: ApiPublicJobsGithubBackupRoute,
   ApiPublicJobsStudySmsRoute: ApiPublicJobsStudySmsRoute,
+  ApiPublicJobsTelemetryPollRoute: ApiPublicJobsTelemetryPollRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

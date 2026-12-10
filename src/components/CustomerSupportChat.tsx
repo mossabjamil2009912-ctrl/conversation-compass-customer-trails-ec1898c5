@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUp, Bot, Headphones, LayoutGrid, Maximize2, MessagesSquare, Minus, X } from "lucide-react";
+import { Activity, ArrowUp, Bot, Headphones, LayoutGrid, Maximize2, MessagesSquare, Minus, X } from "lucide-react";
 import { clampBox, loadBox, saveBox, type ChatBox } from "@/lib/support-window";
 import { Button } from "@/components/ui/button";
 import { useBackLayer } from "@/lib/use-back-layer";
@@ -11,11 +11,14 @@ import { OPEN_ASSISTANT_EVENT } from "@/components/catalogs/CatalogAssistant";
 import { isValidSupportPhone, SUPPORT_PHONE_ERROR, supportDeviceId } from "@/lib/support-phone";
 import { supportList, supportRegisterPush, supportSend, supportStart, supportState } from "@/lib/customer-support.functions";
 import logo from "@/assets/actes-logo.png";
+import { MySystem, useMySystems } from "@/components/monitoring/MySystem";
 
 /** First customer screen: pick a system, or reach the assistant / technical support. */
 export function CustomerStart({ onSystems, canChat, previewPw, openReq = 0, unseen = 0, onChatChange }: { onSystems: () => void; canChat: boolean; previewPw?: string | undefined; openReq?: number; unseen?: number; onChatChange?: (open: boolean) => void }) {
   const [menu, setMenu] = useState(false);
   const [chat, setChat] = useState(false);
+  const [mine, setMine] = useState(false);
+  const linked = useMySystems(canChat && !previewPw);
   useEffect(() => { if (openReq > 0) { setMenu(true); setChat(true); } }, [openReq]);
   useEffect(() => { onChatChange?.(chat); if (chat) markSupportSeen(); }, [chat, onChatChange]);
   const badge = unseen > 0 ? <span aria-label={`${unseen} رسائل جديدة`} className="absolute -top-2 -start-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-destructive px-1 text-xs font-bold text-destructive-foreground">{unseen}</span> : null;
@@ -28,6 +31,11 @@ export function CustomerStart({ onSystems, canChat, previewPw, openReq = 0, unse
       <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><LayoutGrid className="h-6 w-6" /></span>
       <span className="min-w-0"><span className="block text-base font-bold">اختر نوع النظام</span><span className="block text-xs text-muted-foreground">احسب عرض سعر منظومتك</span></span>
     </button>
+    {(linked.data?.systems.length ?? 0) > 0 && <button type="button" onClick={() => setMine(true)} className={card}>
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Activity className="h-6 w-6" /></span>
+      <span className="min-w-0"><span className="block text-base font-bold">منظومتي</span><span className="block text-xs text-muted-foreground">تابع إنتاج منظومتك وبطاريتها الآن</span></span>
+    </button>}
+    {mine && <MySystem onClose={() => setMine(false)} />}
     <button type="button" onClick={() => setMenu(true)} className={`relative ${card}`}>{badge}
       <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><MessagesSquare className="h-6 w-6" /></span>
       <span className="min-w-0"><span className="block text-base font-bold">المساعد الذكي والدعم الفني</span><span className="block text-xs text-muted-foreground">اسأل المساعد أو تحدث مع فريقنا</span></span>
