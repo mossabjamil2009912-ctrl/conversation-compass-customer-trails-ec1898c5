@@ -41,7 +41,7 @@ function page(c: Ctx, n: number) {
   const p = c.doc.addPage([W, H]);
   const lw = 55, lh = (c.logo.height / c.logo.width) * lw;
   p.drawImage(c.logo, { x: W - M - lw, y: H - 32 - lh / 2, width: lw, height: lh });
-  const pw = 70, ph = (c.pv.height / c.pv.width) * pw;
+  const pw = 110, ph = (c.pv.height / c.pv.width) * pw;
   p.drawImage(c.pv, { x: M, y: H - 30 - ph / 2, width: pw, height: ph });
   txt(p, `Project: ${c.name}`, W / 2, H - 32, c.u, 10, BLUE, "c");
   txt(p, `Variant: ${c.variant}`, W / 2, H - 46, c.f, 8, BLUE, "c");

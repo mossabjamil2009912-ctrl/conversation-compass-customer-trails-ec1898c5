@@ -96,7 +96,7 @@ export function UserReports({ lines, total, dailyKwh, loads, city, customer, quo
   const pvsyst = () => run(async () => {
     const t = Number(digits(tilt)); if (!(t >= 0 && t <= 60)) throw new Error("الميلان بين 0 و 60 درجة");
     const p = Number(digits(pitch)); if (!(p > 2.38 && p <= 30)) throw new Error("التباعد بين الصفوف يجب أن يكون بين 2.5 و 30 متر");
-    pdfView("دراسة PVsyst", await pvBytes(t, dir, p, ld()), `${who}_PVsyst.pdf`);
+    pdfView("دراسة الأداء السنوي", await pvBytes(t, dir, p, ld()), `${who}_دراسة_الأداء_السنوي.pdf`);
   });
   const pvBytes = async (t: number, d: Direction, p: number, L: { d: number | null; l: number[] | null } = { d: dailyKwh, l: loads ?? null }) => {
     const site = await siteFn({ data: { city: cty, tilt: t, dir: d } });
@@ -231,14 +231,14 @@ export function UserReports({ lines, total, dailyKwh, loads, city, customer, quo
     }} />;
   if (!spec) return null;
   return <>
-    <button type="button" onClick={() => setDlg("pv")} className={big}>دراسة PVsyst</button>
+    <button type="button" onClick={() => setDlg("pv")} className={big}>دراسة الأداء السنوي</button>
     <button type="button" disabled={busy} onClick={() => void sld()} className={big}>{busy && !dlg ? "جارٍ الإنشاء..." : "مخطط SLD"}</button>
     <button type="button" onClick={() => setDlg("fe")} className={big}>دراسة الجدوى الاقتصادية</button>
     <button type="button" disabled={sysBusy} onClick={() => void systemFile()} className={`${big} flex items-center justify-center gap-1.5 border-s-blue bg-card text-s-blue disabled:opacity-60`}><FolderOpen className="h-4 w-4" />{sysBusy ? "جارٍ تجهيز ملف المنظومة..." : "ملف المنظومة"}</button>
     {err && !dlg && <p className="text-center text-xs font-semibold text-destructive">{err}</p>}
     {dlg && <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4" onClick={() => !busy && setDlg(null)}>
       <div className="flex w-full max-h-[90vh] max-w-sm flex-col gap-3 overflow-y-auto rounded-xl bg-card p-4 shadow-xl" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between"><b>{dlg === "pv" ? "دراسة PVsyst" : "دراسة الجدوى الاقتصادية"}</b><button type="button" aria-label="إغلاق" onClick={() => setDlg(null)}><X className="h-4 w-4" /></button></div>
+        <div className="flex items-center justify-between"><b>{dlg === "pv" ? "دراسة الأداء السنوي" : "دراسة الجدوى الاقتصادية"}</b><button type="button" aria-label="إغلاق" onClick={() => setDlg(null)}><X className="h-4 w-4" /></button></div>
         {manual && <>
           <div className="text-xs font-bold">الأحمال</div>
           <div className="grid grid-cols-2 gap-1">{([["day", "يومي"], ["hour", "بالساعة"]] as const).map(([k, l]) => <button key={k} type="button" onClick={() => setLm(k)} className={chip(lm === k)}>{l}</button>)}</div>
@@ -296,7 +296,7 @@ export function UserReports({ lines, total, dailyKwh, loads, city, customer, quo
 
 /** Customer link: a study/diagram is requested with a phone number, built here, and texted 3 minutes later; plus «متابعة الشراء». */
 type CustKind = "pvsyst" | "sld" | "feas";
-const CUST_STUDIES: { k: CustKind; t: string }[] = [{ k: "pvsyst", t: "دراسة PVsyst" }, { k: "sld", t: "مخطط SLD" }, { k: "feas", t: "دراسة الجدوى الاقتصادية" }];
+const CUST_STUDIES: { k: CustKind; t: string }[] = [{ k: "pvsyst", t: "دراسة الأداء السنوي" }, { k: "sld", t: "مخطط SLD" }, { k: "feas", t: "دراسة الجدوى الاقتصادية" }];
 async function requestStudy(phone: string, customer: string, kind: CustKind, build: () => Promise<Uint8Array>) {
   const prep = await prepareStudySms({ data: { phone, customer, kind, delayed: true } });
   if (prep.skipped) return;
