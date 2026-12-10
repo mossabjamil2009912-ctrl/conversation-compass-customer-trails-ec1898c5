@@ -737,6 +737,49 @@ export type Database = {
           },
         ]
       }
+      monitored_systems: {
+        Row: {
+          active: boolean
+          brand: string
+          created_at: string
+          customer_name: string
+          customer_phone: string
+          expected_daily_kwh: number | null
+          id: string
+          last_seen_at: string | null
+          serial: string
+          station_id: string
+          tariff_per_kwh: number
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          brand: string
+          created_at?: string
+          customer_name?: string
+          customer_phone: string
+          expected_daily_kwh?: number | null
+          id?: string
+          last_seen_at?: string | null
+          serial?: string
+          station_id: string
+          tariff_per_kwh?: number
+        }
+        Update: {
+          active?: boolean
+          brand?: string
+          created_at?: string
+          customer_name?: string
+          customer_phone?: string
+          expected_daily_kwh?: number | null
+          id?: string
+          last_seen_at?: string | null
+          serial?: string
+          station_id?: string
+          tariff_per_kwh?: number
+        }
+        Relationships: []
+      }
       notifications: {
         Row: {
           created_at: string
@@ -1108,6 +1151,123 @@ export type Database = {
             columns: ["customer_id"]
             isOneToOne: false
             referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      system_alerts: {
+        Row: {
+          detail: string
+          id: string
+          kind: string
+          opened_at: string
+          resolved_at: string | null
+          system_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          detail?: string
+          id?: string
+          kind: string
+          opened_at?: string
+          resolved_at?: string | null
+          system_id: string
+        }
+        Update: {
+          detail?: string
+          id?: string
+          kind?: string
+          opened_at?: string
+          resolved_at?: string | null
+          system_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "system_alerts_system_id_fkey"
+            columns: ["system_id"]
+            isOneToOne: false
+            referencedRelation: "monitored_systems"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      system_daily: {
+        Row: {
+          day: string
+          empty_at: string | null
+          expected_kwh: number | null
+          pv_kwh: number
+          system_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          empty_at?: string | null
+          expected_kwh?: number | null
+          pv_kwh?: number
+          system_id: string
+        }
+        Update: {
+          day?: string
+          empty_at?: string | null
+          expected_kwh?: number | null
+          pv_kwh?: number
+          system_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "system_daily_system_id_fkey"
+            columns: ["system_id"]
+            isOneToOne: false
+            referencedRelation: "monitored_systems"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      system_readings: {
+        Row: {
+          battery_v: number | null
+          day_pv_kwh: number | null
+          fault_codes: string[]
+          grid_kw: number | null
+          id: number
+          load_kw: number | null
+          pv_kw: number | null
+          soc: number | null
+          system_id: string
+          ts: string
+        }
+        ComputedFields: never
+        Insert: {
+          battery_v?: number | null
+          day_pv_kwh?: number | null
+          fault_codes?: string[]
+          grid_kw?: number | null
+          id?: number
+          load_kw?: number | null
+          pv_kw?: number | null
+          soc?: number | null
+          system_id: string
+          ts: string
+        }
+        Update: {
+          battery_v?: number | null
+          day_pv_kwh?: number | null
+          fault_codes?: string[]
+          grid_kw?: number | null
+          id?: number
+          load_kw?: number | null
+          pv_kw?: number | null
+          soc?: number | null
+          system_id?: string
+          ts?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "system_readings_system_id_fkey"
+            columns: ["system_id"]
+            isOneToOne: false
+            referencedRelation: "monitored_systems"
             referencedColumns: ["id"]
           },
         ]
