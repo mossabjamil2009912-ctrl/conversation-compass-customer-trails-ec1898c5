@@ -6,6 +6,7 @@ import {
   PDFDocument, rgb, pushGraphicsState, popGraphicsState, moveTo, lineTo, appendBezierCurve, closePath,
   clip, clipEvenOdd, endPath, rectangle, fill, setFillingRgbColor, type PDFFont, type PDFPage, type PDFImage, type RGB,
 } from "pdf-lib";
+import { stampWatermark } from "@/lib/pdf-watermark";
 import fontkit from "@pdf-lib/fontkit";
 
 const PW = 595.28, PH = 841.89, MM = 72 / 25.4;
@@ -326,6 +327,7 @@ export async function vectorPagesPdf(fullHtml: string, pageSel = ".page"): Promi
       const p = doc.addPage([PW, PH]);
       emit(p, items, { s, x: (v) => (v - r.left) * s, y: (v) => PH - (v - r.top) * s }, [r.top, r.bottom], [0, 0, PW, PH]);
     }
+    await stampWatermark(doc);
     return await doc.save();
   } finally { frame.remove(); }
 }
@@ -369,6 +371,7 @@ export async function vectorFlowPdf(fullHtml: string, o: { width: number; root: 
       const tf: Tf = { s, x: (v) => mx + (v - r.left) * s, y: (v) => PH - my - (v - a) * s };
       emit(p, inBand.filter((it) => it.bottom - it.top > 40 || (txt(it) >= a && txt(it) < b)), tf, [a, b], [0, PH - my - (b - a) * s - 0.5, PW, (b - a) * s + 1]);
     }
+    await stampWatermark(doc);
     return await doc.save();
   } finally { frame.remove(); }
 }

@@ -1,5 +1,6 @@
 // Draws the single-line diagram PDF (dark navy or white print theme, landscape or portrait).
 import { PDFDocument, degrees, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
+import { stampWatermark } from "@/lib/pdf-watermark";
 import fontkit from "@pdf-lib/fontkit";
 import { SANS_B64 } from "@/lib/report-assets/sans-regular";
 import { SANS_BOLD_B64 } from "@/lib/report-assets/sans-bold";
@@ -147,12 +148,13 @@ export async function buildSld(name: string, spec: SystemSpec, when = new Date()
   }
   if (q.lightning) t(c, "LPS · As quoted", 28, 380, 7, pal.earth);
   t(c, "ACTES · Quote-derived SLD · Verify installation and protection coordination on site", 28, H - 10, 6, pal.muted);
+  if (orientation !== "portrait") { await stampWatermark(doc); return doc.save(); }
   const bytes = await doc.save();
-  if (orientation !== "portrait") return bytes;
   const out = await PDFDocument.create();
   out.setTitle(`${name} - SLD`); out.setAuthor("ACTES");
   const [embedded] = await out.embedPdf(bytes);
   const page = out.addPage([H, W]);
   page.drawPage(embedded!, { x: 0, y: W, rotate: degrees(-90) });
+  await stampWatermark(out);
   return out.save();
 }

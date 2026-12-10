@@ -1,5 +1,6 @@
 // Builds the simulation report PDF (same layout/colours as the reference PVsyst report).
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type PDFImage } from "pdf-lib";
+import { stampWatermark } from "@/lib/pdf-watermark";
 import fontkit from "@pdf-lib/fontkit";
 import { SANS_B64 } from "@/lib/report-assets/sans-regular";
 import { SANS_BOLD_B64 } from "@/lib/report-assets/sans-bold";
@@ -239,5 +240,6 @@ export async function buildReport(name: string, spec: SystemSpec, site: SiteData
     bars(c, p, M + 40, y - 230, W - 2 * M - 60, 210, [{ v: s.eGrid.map((e) => e / 1000), color: MAROON }], Math.ceil(Math.max(...s.eGrid) / 1000 / 5) * 5 || 1, "Monthly produced energy (MWh)", "MWh/month");
     bars(c, p, M + 40, y - 520, W - 2 * M - 60, 210, [{ v: s.eUser.map((e) => e / 1000), color: BLUE }], Math.max(0.1, Math.ceil((Math.max(...s.eUser) / 1000) * 1.25 * 10) / 10), "Energy supplied to the user (MWh)", "MWh/month");
   }
+  await stampWatermark(doc);
   return doc.save();
 }
