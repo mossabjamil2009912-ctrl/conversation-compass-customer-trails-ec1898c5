@@ -39,8 +39,6 @@ function rows(c: Ctx, p: PDFPage, x: number, y: number, list: [string, string][]
 }
 function page(c: Ctx, n: number) {
   const p = c.doc.addPage([W, H]);
-  const lw = 55, lh = (c.logo.height / c.logo.width) * lw;
-  p.drawImage(c.logo, { x: W - M - lw, y: H - 32 - lh / 2, width: lw, height: lh });
   const pw = 110, ph = (c.pv.height / c.pv.width) * pw;
   p.drawImage(c.pv, { x: M, y: H - 30 - ph / 2, width: pw, height: ph });
   txt(p, `Project: ${c.name}`, W / 2, H - 32, c.u, 10, BLUE, "c");
@@ -129,8 +127,6 @@ export async function buildReport(name: string, spec: SystemSpec, site: SiteData
     txt(p, "Grid-Connected System", W / 2, H - 280, c.f, 14, INK, "c");
     txt(p, `Project: ${c.name}`, W / 2, H - 315, c.u, 13, INK, "c");
     txt(p, `Variant: ${c.variant}`, W / 2, H - 335, c.f, 11, INK, "c");
-    const lw = 60, lh = (c.logo.height / c.logo.width) * lw;
-    p.drawImage(c.logo, { x: W - M - lw, y: H - 40 - lh, width: lw, height: lh });
     txt(p, date.slice(0, 8), M, 24, c.f, 6.5, GREY);
   }
   // 2 — project & results summary
