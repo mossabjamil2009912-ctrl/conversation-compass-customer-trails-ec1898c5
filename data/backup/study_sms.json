@@ -152,5 +152,16 @@
   "created_at": "2026-12-07T20:19:15.666076+00:00",
   "kind": "system",
   "send_after": null
+ },
+ {
+  "id": "48a079ff-5522-4495-bf34-32669918a6a2",
+  "code": "xt93wnyg",
+  "phone": "+967773590979",
+  "customer": "Customer",
+  "status": "pending",
+  "error": null,
+  "created_at": "2026-12-10T02:35:37.280397+00:00",
+  "kind": "pvsyst",
+  "send_after": "2026-12-10T02:38:37.205+00:00"
  }
 ]

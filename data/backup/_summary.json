@@ -1,5 +1,5 @@
 {
- "exported_at": "2026-12-07T20:59:15.602Z",
+ "exported_at": "2026-12-10T02:57:35.210Z",
  "rows": {
   "app_settings": 6,
   "bot_texts": 26,
@@ -12,7 +12,7 @@
   "preset_reports": 0,
   "customers": 80,
   "messages": 2295,
-  "quotes": 8,
+  "quotes": 21,
   "orders": 4,
   "orders_legacy": 21,
   "support_tickets": 3,
@@ -25,6 +25,8 @@
   "acts_review_reports": 0,
   "acts_options": 0,
   "user_team": 5,
-  "study_sms": 14
+  "study_sms": 15,
+  "customer_push_tokens": 0,
+  "support_devices": 0
  }
 }
