@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Archive, Settings, Users, Lock, Headphones, ShieldCheck, ShoppingCart, User } from "lucide-react";
+import { ArrowRight, Archive, Settings, Users, Lock, Headphones, Activity, ShieldCheck, ShoppingCart, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { sectionLabels, type CrmSection } from "@/lib/crm-sections";
 import { FrontendRedirect } from "@/components/FrontendRedirect";
@@ -12,7 +12,7 @@ import { enterRememberedAdmin, rememberedAdmin } from "@/lib/remembered-admin";
 import { markCustomerPathFromApp } from "@/lib/customer-path";
 import { useBackLayer } from "@/lib/use-back-layer";
 
-const HUB_ITEMS: [string, string][] = [["adminQuotes", "إرشيف عروض الإدارة"], ["customerQuotes", "إرشيف عروض العملاء"], ["team", "فريق الإدارة"], ["customerSettings", "إعدادات مسار العملاء"]];
+const HUB_ITEMS: [string, string][] = [["adminQuotes", "إرشيف عروض الإدارة"], ["customerQuotes", "إرشيف عروض العملاء"], ["team", "فريق الإدارة"], ["customerSettings", "إعدادات مسار العملاء"], ["monitoring", "متابعة محطات العملاء"]];
 const PATH_CARD_CLASS = "h-12 min-w-0 justify-start gap-2 whitespace-normal px-3 py-2 text-xs leading-4 text-start";
 
 export function AccessLogin({ onOk, directTitle }: { onOk: (mode: "user" | "admin", password: string, section: CrmSection) => void; directTitle?: string }) {
@@ -82,6 +82,7 @@ export function AccessLogin({ onOk, directTitle }: { onOk: (mode: "user" | "admi
             finally { setBusy(false); }
           }}><Icon />{sectionLabels[item]}</Button>;
         })}
+        <Button variant="outline" className="h-14 justify-start px-5" disabled={busy} onClick={() => { setSection('user'); setPassword(rememberedAdmin() ?? ''); setUserPath(null); setHubView('monitoring'); setError(''); }}><Activity />متابعة محطات العملاء</Button>
       </div>}
       {section === 'user' && !userPath && !hubView && !busy && <div className="grid grid-cols-2 gap-2">
         <span className="px-3 pb-1 text-xs font-semibold text-muted-foreground">الإدارة</span>
@@ -89,7 +90,7 @@ export function AccessLogin({ onOk, directTitle }: { onOk: (mode: "user" | "admi
         <Button variant="outline" className={PATH_CARD_CLASS} onClick={() => { setUserPath('admin'); setHubView(null); }}><User className="text-primary" /><span>مسار الإدارة</span></Button>
         <Button variant="outline" className={PATH_CARD_CLASS} asChild><Link to="/customer" onClick={markCustomerPathFromApp}><Users className="text-primary" /><span>مسار العملاء</span></Link></Button>
         {HUB_ITEMS.map(([k, l]) => {
-          const Icon = k === 'team' ? Users : k === 'customerSettings' ? Settings : Archive;
+          const Icon = k === 'monitoring' ? Activity : k === 'team' ? Users : k === 'customerSettings' ? Settings : Archive;
           return <Button key={k} variant="outline" className={PATH_CARD_CLASS} onClick={() => { setHubView(k); setUserPath(null); setError(''); }}><Icon className="text-muted-foreground" /><span>{l}</span></Button>;
         })}
       </div>}

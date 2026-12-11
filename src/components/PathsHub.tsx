@@ -14,7 +14,7 @@ const items: { k: HubView; l: string; i: typeof Users }[] = [
   { k: "customerQuotes", l: "إرشيف عروض العملاء", i: Archive },
   { k: "customerSettings", l: "إعدادات مسار العملاء", i: Settings },
   { k: "team", l: "فريق الإدارة", i: Users },
-  { k: "monitoring", l: "متابعة المنظومات", i: Activity },
+  { k: "monitoring", l: "متابعة محطات العملاء", i: Activity },
 ];
 
 /** «إدارة المسارات» after the administrator password: archives, customer-path settings and the team. */
