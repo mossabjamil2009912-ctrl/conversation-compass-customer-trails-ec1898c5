@@ -359,3 +359,5 @@
   [data-sonner-toaster][data-sonner-toaster] { left: var(--mobile-offset-left); right: var(--mobile-offset-right); width: auto; transform: none; }
   [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] { left: 0; right: 0; width: 100%; }
 }
+@keyframes actes-flow { to { stroke-dashoffset: -24; } }
+@media (prefers-reduced-motion: reduce) { .actes-flow { animation: none !important; } }

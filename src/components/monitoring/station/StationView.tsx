@@ -2,10 +2,11 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Legend, Line, ComposedChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { ChevronLeft, ChevronRight, Sun, Zap, Home, BatteryCharging, Fuel, Leaf, Trees, Wallet, RefreshCw } from "lucide-react";
+import { ChevronLeft, ChevronRight, Leaf, Trees, Wallet, RefreshCw } from "lucide-react";
 import logo from "@/assets/actes-logo.png";
 import { stationView } from "@/lib/monitoring.functions";
 import { useBackLayer } from "@/lib/use-back-layer";
+import { PowerFlow } from "./PowerFlow";
 import { alarmAr, shiftDate, todayFor, type Range } from "./station-utils";
 
 type Tab = "overview" | "charts" | "devices" | "battery" | "alarms" | "info" | "sim";
@@ -23,7 +24,7 @@ export function StationView({ systemId, pw, name, expectedDaily, customer }: { s
   useBackLayer(tab !== "overview", () => setTab("overview"));
   const fn = useServerFn(stationView);
   const get = (part: "overview" | "chart" | "devices" | "alarms", range: Range = "day", date = "") => fn({ data: { pw, systemId, part, range, date } });
-  const ov = useQuery({ queryKey: ["st-ov", systemId], queryFn: () => get("overview"), refetchInterval: 120_000 });
+  const ov = useQuery({ queryKey: ["st-ov", systemId], queryFn: () => get("overview"), refetchInterval: 60_000 });
   const overview = ov.data?.ok ? ov.data.overview : undefined;
   const stationName = name.trim() || overview?.name || "—";
   const o = overview ? { ...overview, name: stationName } : undefined;
@@ -58,38 +59,24 @@ function Section({ t, children }: { t: string; children: React.ReactNode }) {
   return <section className="grid gap-2"><h3 className="text-xs font-bold text-muted-foreground">{t}</h3>{children}</section>;
 }
 function Stat({ l, v, u, icon }: { l: string; v: string; u?: string; icon?: React.ReactNode }) {
-  return <div className="rounded-xl border border-border bg-card px-2.5 py-2"><p className="flex items-center gap-1 truncate text-[11px] text-muted-foreground">{icon}{l}</p><p className="truncate text-base font-bold" dir="ltr">{v}{u && v !== "—" && <span className="ms-1 text-[11px] font-normal text-muted-foreground">{u}</span>}</p></div>;
+  return <div className="rounded-lg border border-border bg-card px-2 py-1.5"><p className="flex items-center gap-1 truncate text-[10px] text-muted-foreground">{icon}{l}</p><p className="truncate text-sm font-bold" dir="ltr">{v}{u && v !== "—" && <span className="ms-1 text-[11px] font-normal text-muted-foreground">{u}</span>}</p></div>;
 }
-const G = "grid grid-cols-2 gap-2 sm:grid-cols-4";
+const G = "grid grid-cols-3 gap-1.5 sm:grid-cols-4";
 function Overview({ o }: { o: O }) {
   const cur = o.currency || "";
   return <div className="grid gap-4">
-    <EnergyFlow o={o} />
+    <PowerFlow pvKw={o.powerKw} loadKw={o.loadKw} gridKw={o.gridKw} batteryKw={o.batteryKw} genKw={o.genKw} soc={o.soc} />
     <Section t="الإنتاج"><div className={G}>
-      <Stat l="الآن" v={f(o.powerKw, 2)} u="kW" /><Stat l="اليوم" v={f(o.dayKwh)} u="kWh" /><Stat l="الشهر" v={f(o.monthKwh, 0)} u="kWh" /><Stat l="السنة" v={f(o.yearKwh, 0)} u="kWh" />
-      <Stat l="الكلي" v={f(o.totalKwh, 0)} u="kWh" /><Stat l="استهلاك اليوم" v={f(o.dayLoadKwh)} u="kWh" /><Stat l="شراء من الشبكة اليوم" v={f(o.dayGridBuyKwh)} u="kWh" /><Stat l="البطارية" v={f(o.soc, 0)} u="%" />
+      <Stat l="اليوم" v={f(o.dayKwh)} u="kWh" /><Stat l="الشهر" v={f(o.monthKwh, 0)} u="kWh" /><Stat l="السنة" v={f(o.yearKwh, 0)} u="kWh" /><Stat l="الكلي" v={f(o.totalKwh, 0)} u="kWh" />
     </div></Section>
-    <Section t="البيئة والدخل (من SolisCloud)"><div className={G}>
+    <Section t="اليوم"><div className={G}>
+      <Stat l="الاستهلاك" v={f(o.dayLoadKwh)} u="kWh" /><Stat l="شراء من الشبكة" v={f(o.dayGridBuyKwh)} u="kWh" /><Stat l="تصدير للشبكة" v={f(o.dayGridSellKwh)} u="kWh" />
+      <Stat l="شحن البطارية" v={f(o.dayBatChargeKwh)} u="kWh" /><Stat l="تفريغ البطارية" v={f(o.dayBatDischargeKwh)} u="kWh" /><Stat l="سعة البطارية" v={f(o.batteryCapacityKwh, 0)} u="kWh" />
+    </div></Section>
+    <Section t="البيئة والدخل"><div className={G}>
       <Stat icon={<Leaf className="h-3 w-3" />} l="تجنّب CO₂" v={f(o.co2Ton, 1)} u="طن" /><Stat icon={<Trees className="h-3 w-3" />} l="أشجار مكافئة" v={f(o.trees, 0)} />
-      <Stat icon={<Wallet className="h-3 w-3" />} l="دخل اليوم" v={f(o.dayIncome, 0)} u={cur} /><Stat icon={<Wallet className="h-3 w-3" />} l="الدخل الكلي" v={f(o.totalIncome, 0)} u={cur} />
+      <Stat icon={<Wallet className="h-3 w-3" />} l="دخل الشهر" v={f(o.monthIncome, 0)} u={cur} /><Stat icon={<Wallet className="h-3 w-3" />} l="الدخل الكلي" v={f(o.totalIncome, 0)} u={cur} />
     </div></Section>
-  </div>;
-}
-function EnergyFlow({ o }: { o: O }) {
-  const node = (icon: React.ReactNode, l: string, v: string, cls: string) => <div className={`flex flex-col items-center gap-1 rounded-2xl border border-border bg-card p-2 text-center ${cls}`}>{icon}<span className="text-xs text-muted-foreground">{l}</span><b dir="ltr" className="text-sm">{v}</b></div>;
-  const bat = o.batteryKw ?? 0, grid = o.gridKw ?? 0;
-  const line = (on: boolean) => <div className={`h-1 rounded-full ${on ? "animate-pulse bg-primary" : "bg-muted"}`} />;
-  return <div className="rounded-xl border border-border p-3">
-    <p className="mb-2 text-xs font-bold text-muted-foreground">تدفق الطاقة الآن</p>
-    <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-      {node(<Sun className="h-6 w-6 text-primary" />, "الألواح", `${f(o.powerKw, 2)} kW`, "")}
-      <div className="w-6">{line((o.powerKw ?? 0) > 0)}</div>
-      {node(<Home className="h-6 w-6" />, "الأحمال", `${f(o.loadKw, 2)} kW`, "")}
-      <div className="w-full">{line(bat !== 0)}</div><div className="flex justify-center"><Zap className="h-8 w-8 text-primary" /></div><div className="w-full">{line(grid !== 0)}</div>
-      {node(<BatteryCharging className="h-6 w-6" style={{ color: C.battery }} />, bat < 0 ? "البطارية (تفريغ)" : bat > 0 ? "البطارية (شحن)" : "البطارية", `${f(Math.abs(bat), 2)} kW · ${f(o.soc, 0)}%`, "")}
-      <div />
-      {node(<Fuel className="h-6 w-6" style={{ color: C.grid }} />, grid < 0 ? "الشبكة/المولد (تصدير)" : "الشبكة/المولد", `${f(Math.abs(grid), 2)} kW`, "")}
-    </div>
   </div>;
 }
 function Charts({ get, id }: { get: Get; id: string }) {
@@ -155,7 +142,7 @@ function Devices({ get, id, only }: { get: Get; id: string; only: "all" | "batte
 }
 function Row({ l, v }: { l: string; v: string }) { return <div className="min-w-0 rounded-lg bg-muted/50 px-2 py-1.5"><p className="truncate text-[11px] text-muted-foreground">{l}</p><p className="truncate text-sm font-bold" dir="ltr">{v}</p></div>; }
 function Alarms({ get, id }: { get: Get; id: string }) {
-  const q = useQuery({ queryKey: ["st-al", id], queryFn: () => get("alarms"), refetchInterval: 120_000 });
+  const q = useQuery({ queryKey: ["st-al", id], queryFn: () => get("alarms"), refetchInterval: 60_000 });
   if (q.isLoading) return <p role="status" className="text-sm text-muted-foreground">جارٍ التحميل...</p>;
   if (q.data && !q.data.ok) return <p role="alert" className="text-sm text-destructive">{q.data.error}</p>;
   const list = [...(q.data?.ok ? q.data.alarms ?? [] : [])].sort((x, y) => Number(y.open) - Number(x.open) || Date.parse(y.at) - Date.parse(x.at));

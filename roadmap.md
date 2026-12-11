@@ -6,3 +6,5 @@
 - [x] Monitoring: Soliscloud (Solis) API keys present and verified — account returns both stations
 - [ ] Monitoring: enter Solarman (Deye) API keys — waits on the owner
 - [ ] Monitoring: open a Solis station in the preview and confirm every section renders with live numbers
+
+- [x] محطات العملاء: محاكاة تدفق الكهرباء أولاً، بطاقات أصغر، تصحيح الخانات، زرّا Solis وDeye

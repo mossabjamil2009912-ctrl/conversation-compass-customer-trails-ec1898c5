@@ -41,7 +41,9 @@ export function MonitoringAdmin({ pw }: { pw: string }) {
       <Button onClick={() => { setAdding(true); setMsg(""); }}>ربط منظومة عميل</Button>
       <Button variant="outline" disabled={syncIt.isPending} onClick={() => syncIt.mutate()}>{syncIt.isPending ? "جارٍ المزامنة..." : "مزامنة محطات Solis"}</Button>
       <select aria-label="الحالة" value={filter} onChange={(e) => setFilter(e.target.value as Filter)} className="h-9 rounded-md border border-input bg-background px-2 text-sm">{(Object.keys(label) as Filter[]).map((k) => <option key={k} value={k}>{label[k]}</option>)}</select>
-      <select aria-label="الماركة" value={brandF} onChange={(e) => setBrandF(e.target.value as Brand | "all")} className="h-9 rounded-md border border-input bg-background px-2 text-sm"><option value="all">كل الماركات</option>{BRANDS.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}</select>
+    </div>
+    <div role="group" aria-label="الماركة" className="grid grid-cols-2 gap-2">
+      {(["solis", "deye"] as Brand[]).map((b) => { const on = brandF === b, n = (d?.systems ?? []).filter((s) => s.brand === b).length; return <button key={b} type="button" aria-pressed={on} onClick={() => setBrandF(on ? "all" : b)} className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl border-2 px-3 py-2 text-start transition ${on ? "border-primary bg-primary text-primary-foreground shadow-md" : "border-border bg-card hover:border-primary/50"}`}><span className="min-w-0"><b className="block truncate text-base tracking-wide" dir="ltr">{b === "solis" ? "Solis" : "Deye"}</b><span className={`block truncate text-[11px] ${on ? "text-primary-foreground/80" : "text-muted-foreground"}`}>{b === "solis" ? "SolisCloud" : "Solarman"}</span></span><span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${on ? "bg-primary-foreground/20" : "bg-muted"}`}>{n}</span></button>; })}
     </div>
     <Input aria-label="بحث" placeholder="بحث باسم المحطة أو الجوال" value={search} onChange={(e) => setSearch(e.target.value)} />
     {d && <div className="grid grid-cols-5 gap-1.5 text-center">

@@ -3,7 +3,7 @@ import { createHash, createHmac } from "node:crypto";
 import type { Reading } from "./types";
 
 const BASE = "https://www.soliscloud.com:13333";
-const num = (v: unknown): number | null => { const n = Number(v); return Number.isFinite(n) ? n : null; };
+const num = (v: unknown): number | null => { if (v == null || v === "") return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
 
 async function call(path: string, body: object): Promise<Record<string, unknown>> {
   const id = process.env["SOLIS_KEY_ID"], secret = process.env["SOLIS_KEY_SECRET"];
@@ -50,7 +50,7 @@ export async function solisStationReading(stationId: string): Promise<Reading> {
   return {
     ts: new Date(num(d["dataTimestamp"]) ?? Date.now()).toISOString(),
     pvKw: kw(d["power"], d["powerStr"]),
-    loadKw: kw(d["familyLoadPower"], d["familyLoadPowerStr"]),
+    loadKw: kw(d["totalLoadPower"] ?? d["familyLoadPower"], d["totalLoadPower"] != null ? d["totalLoadPowerStr"] : d["familyLoadPowerStr"]),
     gridKw: kw(d["psum"], d["psumStr"]),
     soc: num(d["batteryPercent"]),
     batteryV: null,
@@ -92,7 +92,10 @@ export type StationOverview = {
   dayLoadKwh: number | null; dayGridBuyKwh: number | null; dayGridSellKwh: number | null; updatedAt: string | null;
   co2Ton: number | null; trees: number | null; currency: string;
   dayIncome: number | null; monthIncome: number | null; yearIncome: number | null; totalIncome: number | null;
+  genKw: number | null; dayBatChargeKwh: number | null; dayBatDischargeKwh: number | null; batteryCapacityKwh: number | null;
 };
+/** SolisCloud sends income as value + unit such as "M YER" / "K YER"; returns plain currency units. */
+export const money = (v: unknown, unit: unknown): number | null => { const n = num(v); if (n == null) return null; const u = String(unit ?? "").trim().toUpperCase(); return u.startsWith("M ") ? n * 1e6 : u.startsWith("K ") ? n * 1e3 : n; };
 export async function solisOverview(id: string): Promise<StationOverview> {
   return cached(`ov:${id}`, async () => {
     const d = await call("/v1/api/stationDetail", { id });
@@ -101,14 +104,17 @@ export async function solisOverview(id: string): Promise<StationOverview> {
       name: str(d["stationName"] ?? d["sno"]), capacityKwp: num(d["capacity"]), state: Number(d["state"] ?? 0),
       address: str(d["addr"] ?? d["regionStr"]), lat: num(d["latitude"]), lng: num(d["longitude"]),
       installDate: ts == null && !d["fisGenerateTime"] ? "" : new Date(num(d["fisGenerateTime"]) ?? num(d["createDate"]) ?? 0).toISOString().slice(0, 10),
-      powerKw: kw(d["power"], d["powerStr"]), loadKw: kw(d["familyLoadPower"], d["familyLoadPowerStr"]),
+      powerKw: kw(d["power"], d["powerStr"]), loadKw: kw(d["totalLoadPower"] ?? d["familyLoadPower"], d["totalLoadPower"] != null ? d["totalLoadPowerStr"] : d["familyLoadPowerStr"]),
+      genKw: kw(d["generatorPower"], d["generatorPowerStr"]), dayBatChargeKwh: kwh(d["batteryChargeEnergy"], d["batteryChargeEnergyStr"]),
+      dayBatDischargeKwh: kwh(d["batteryDischargeEnergy"], d["batteryDischargeEnergyStr"]), batteryCapacityKwh: kwh(d["batteryCapacity"], d["batteryCapacityStr"]),
       gridKw: kw(d["psum"], d["psumStr"]), batteryKw: kw(d["batteryPower"], d["batteryPowerStr"]), soc: num(d["batteryPercent"]),
       dayKwh: kwh(d["dayEnergy"], d["dayEnergyStr"]), monthKwh: kwh(d["monthEnergy"], d["monthEnergyStr"]),
       yearKwh: kwh(d["yearEnergy"], d["yearEnergyStr"]), totalKwh: kwh(d["allEnergy"], d["allEnergyStr"]),
       dayLoadKwh: kwh(d["homeLoadEnergy"], d["homeLoadEnergyStr"]), dayGridBuyKwh: kwh(d["gridPurchasedDayEnergy"], d["gridPurchasedDayEnergyStr"]),
       dayGridSellKwh: kwh(d["gridSellDayEnergy"], d["gridSellDayEnergyStr"]), updatedAt: ts == null ? null : new Date(ts).toISOString(),
-      co2Ton: num(d["powerStationAvoidedCo2"]), trees: num(d["powerStationNumTree"] ?? d["powerStationAvoidedTree"]), currency: str(d["money"]),
-      dayIncome: num(d["dayIncome"]), monthIncome: num(d["monthIncome"]), yearIncome: num(d["yearIncome"]), totalIncome: num(d["allIncome"] ?? d["allInCome"]),
+      co2Ton: (() => { const c = num(d["powerStationAvoidedCo2"]); return c == null ? null : c / 1000; })(), /* SolisCloud sends kg */ trees: num(d["powerStationNumTree"] ?? d["powerStationAvoidedTree"]), currency: str(d["money"] ?? d["dayInComeUnit"]).replace(/^[MK] /, ""),
+      dayIncome: money(d["dayInCome"] ?? d["dayIncome"], d["dayInComeUnit"]), monthIncome: money(d["monthInCome"] ?? d["monthIncome"], d["monthInComeUnit"]),
+      yearIncome: money(d["yearInCome"] ?? d["yearIncome"], d["yearInComeUnit"]), totalIncome: money(d["allInCome"] ?? d["allIncome"], d["allInComeUnit"]),
     };
   });
 }
