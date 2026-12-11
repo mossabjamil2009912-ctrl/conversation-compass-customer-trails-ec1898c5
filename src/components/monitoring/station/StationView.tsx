@@ -28,15 +28,23 @@ export function StationView({ systemId, pw, name, expectedDaily, customer }: { s
   const overview = ov.data?.ok ? ov.data.overview : undefined;
   const stationName = name.trim() || overview?.name || "—";
   const o = overview ? { ...overview, name: stationName } : undefined;
-  const st = STATE[o?.state ?? 0] ?? { t: "—", c: "bg-muted" };
+  const al = useQuery({ queryKey: ["st-al", systemId], queryFn: () => get("alarms"), refetchInterval: 60_000 });
+  const openAl = (al.data?.ok ? al.data.alarms ?? [] : []).filter((a) => a.open);
+  const danger = openAl.some((a) => a.level >= 3);
+  const [why, setWhy] = useState(false);
+  const st = danger ? { t: "خطر", c: "bg-red-600/10 text-red-600" } : openAl.length && o?.state !== 2 ? STATE[3]! : STATE[o?.state ?? 0] ?? { t: "—", c: "bg-muted" };
+  const hasIssue = danger || openAl.length > 0 || o?.state === 3;
   return <div dir="rtl" className="grid gap-3">
     <div className="sticky top-0 z-10 -mx-1 grid gap-2 bg-background/95 px-1 pb-2 pt-1 backdrop-blur">
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2 rounded-xl border border-border bg-card px-3 py-2">
         <img src={logo} alt="ACTES" className="h-8 w-auto shrink-0" />
         <div className="min-w-0"><p className="break-words text-sm font-bold">{stationName}</p><p className="truncate text-[11px] text-muted-foreground"><span dir="ltr">{f(o?.capacityKwp, 1)} kWp</span> · آخر تحديث {o?.updatedAt ? new Date(o.updatedAt).toLocaleString("ar", { dateStyle: "short", timeStyle: "short" }) : "—"}</p></div>
-        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${st.c}`}>{st.t}</span>
+        <button type="button" disabled={!hasIssue} aria-expanded={why} onClick={() => setWhy(!why)} className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${st.c}`}>{st.t}</button>
         <button type="button" aria-label="تحديث" onClick={() => void ov.refetch()} className="shrink-0 rounded-full p-1.5 hover:bg-muted"><RefreshCw className={`h-4 w-4 ${ov.isFetching ? "animate-spin" : ""}`} /></button>
       </div>
+      {why && hasIssue && <div role="status" className={`rounded-lg border px-2 py-1 text-[11px] leading-5 ${danger ? "border-red-600/30 text-red-700" : "border-orange-500/30 text-orange-700"}`}>
+        {openAl.length ? openAl.map((a, i) => <p key={i}>• {alarmAr(a.msg)}{a.device ? <span className="text-muted-foreground" dir="ltr"> · {a.device}</span> : null}</p>) : <p>• المحطة في حالة تنبيه في SolisCloud دون تفاصيل إضافية</p>}
+      </div>}
       <div className="flex gap-1 overflow-x-auto border-b border-border" role="tablist">
         {TABS.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} type="button" onClick={() => setTab(t.id)} className={`shrink-0 border-b-2 px-3 py-1.5 text-xs font-bold ${tab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`}>{t.l}</button>)}
       </div>

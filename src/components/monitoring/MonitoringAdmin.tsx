@@ -31,6 +31,7 @@ export function MonitoringAdmin({ pw }: { pw: string }) {
   const del = useMutation({ mutationFn: (id: string) => remove({ data: { pw, id } }), onSuccess: () => { setOpen(null); void qc.invalidateQueries({ queryKey: ["admin-systems"] }); } });
   // Auto-sync SolisCloud stations every 3 minutes while this screen is open (owner removed the manual button).
   useQuery({ queryKey: ["solis-autosync"], queryFn: async () => { const r = await sync({ data: { pw } }); setSyncMsg(r.ok ? "" : r.error); if (r.ok && r.added) void qc.invalidateQueries({ queryKey: ["admin-systems"] }); return r.ok; }, refetchInterval: 180_000 });
+  const [why, setWhy] = useState<string | null>(null);
   const d = q.data;
   const stateOf = (id: string, seen: string | null): Filter => d?.alerts.some((a) => a.system_id === id) ? "alert" : seen && Date.now() - Date.parse(seen) < 6 * 3.6e6 ? "ok" : "offline";
   const label: Record<Filter, string> = { all: "الكل", ok: "تعمل", alert: "تنبيه", offline: "غير متصلة" };
@@ -56,7 +57,8 @@ export function MonitoringAdmin({ pw }: { pw: string }) {
       : rows.map((s) => { const st = stateOf(s.id, s.last_seen_at); return <button key={s.id} type="button" onClick={() => setOpen(s.id)} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-start hover:border-primary">
         <span className="min-w-0"><span className="block truncate text-sm font-bold">{s.customer_name || s.customer_phone}</span><span className="block text-xs text-muted-foreground">{s.brand === "deye" ? "Deye" : "Solis"} · {s.station_id}</span></span>
         <span className="shrink-0 text-xs font-bold" dir="ltr">{(() => { const r = d?.latest.find((x) => x?.system_id === s.id); return r?.day_pv_kwh == null ? "—" : `${Math.round(Number(r.day_pv_kwh))} kWh`; })()}</span>
-        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${st === "alert" ? (d?.alerts.some((a) => a.system_id === s.id && a.kind === "fault") ? "bg-red-600/10 text-red-600" : "bg-orange-500/10 text-orange-600") : st === "ok" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>{st === "alert" && d?.alerts.some((a) => a.system_id === s.id && a.kind === "fault") ? "خطر" : label[st]}</span>
+        <span role={st === "alert" ? "button" : undefined} tabIndex={st === "alert" ? 0 : undefined} onClick={(e) => { if (st !== "alert") return; e.stopPropagation(); setWhy(why === s.id ? null : s.id); }} className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${st === "alert" ? (d?.alerts.some((a) => a.system_id === s.id && a.kind === "fault") ? "bg-red-600/10 text-red-600" : "bg-orange-500/10 text-orange-600") : st === "ok" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>{st === "alert" && d?.alerts.some((a) => a.system_id === s.id && a.kind === "fault") ? "خطر" : label[st]}</span>
+        {why === s.id && st === "alert" && <span className="col-span-3 grid gap-0.5 rounded-lg bg-muted/50 px-2 py-1 text-[11px] text-muted-foreground">{(d?.alerts ?? []).filter((a) => a.system_id === s.id).map((a) => <span key={a.id} className={a.kind === "fault" ? "text-red-700" : "text-orange-700"}>• {a.detail || a.kind}</span>)}</span>}
       </button>; })}
     {adding && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center" onClick={() => setAdding(false)}>
       <div className="grid w-full max-w-sm gap-2 rounded-2xl bg-background p-4" onClick={(e) => e.stopPropagation()}>
