@@ -1,3 +1,4 @@
 - Hidden customer-path pages auto-advance forward but step back past themselves after Back (`steppedBackRecently`). Why: Back moves one visible step.
 - «إدخال المنظومة» (`ManualSystemForm`, `manual-system.ts`) reuses `loadPreset` for auto-rules, extras and studies (daily kWh = kWp × `F.sun`). Why: one pricing engine for every path.
 - Commercial customer path asks the existing source (`ExistingSourceStep`, `existing-source.ts`) right after the consumption value; it scales the input need before sizing and is not ported to the n8n bot yet. Why: owner wants previous systems and partial generator replacement to shrink the quote.
+- Station monitoring screens show only values SolisCloud returns (energy, CO₂, trees, income); missing fields render «—», and the expected line appears only with a stored performance study. Why: owner forbids estimated figures.

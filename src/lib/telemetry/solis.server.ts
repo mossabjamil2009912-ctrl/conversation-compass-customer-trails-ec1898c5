@@ -90,6 +90,8 @@ export type StationOverview = {
   powerKw: number | null; loadKw: number | null; gridKw: number | null; batteryKw: number | null; soc: number | null;
   dayKwh: number | null; monthKwh: number | null; yearKwh: number | null; totalKwh: number | null;
   dayLoadKwh: number | null; dayGridBuyKwh: number | null; dayGridSellKwh: number | null; updatedAt: string | null;
+  co2Ton: number | null; trees: number | null; currency: string;
+  dayIncome: number | null; monthIncome: number | null; yearIncome: number | null; totalIncome: number | null;
 };
 export async function solisOverview(id: string): Promise<StationOverview> {
   return cached(`ov:${id}`, async () => {
@@ -105,6 +107,8 @@ export async function solisOverview(id: string): Promise<StationOverview> {
       yearKwh: kwh(d["yearEnergy"], d["yearEnergyStr"]), totalKwh: kwh(d["allEnergy"], d["allEnergyStr"]),
       dayLoadKwh: kwh(d["homeLoadEnergy"], d["homeLoadEnergyStr"]), dayGridBuyKwh: kwh(d["gridPurchasedDayEnergy"], d["gridPurchasedDayEnergyStr"]),
       dayGridSellKwh: kwh(d["gridSellDayEnergy"], d["gridSellDayEnergyStr"]), updatedAt: ts == null ? null : new Date(ts).toISOString(),
+      co2Ton: num(d["powerStationAvoidedCo2"]), trees: num(d["powerStationNumTree"] ?? d["powerStationAvoidedTree"]), currency: str(d["money"]),
+      dayIncome: num(d["dayIncome"]), monthIncome: num(d["monthIncome"]), yearIncome: num(d["yearIncome"]), totalIncome: num(d["allIncome"] ?? d["allInCome"]),
     };
   });
 }

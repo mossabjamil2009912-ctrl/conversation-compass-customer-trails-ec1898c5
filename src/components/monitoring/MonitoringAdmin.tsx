@@ -44,17 +44,17 @@ export function MonitoringAdmin({ pw }: { pw: string }) {
       <select aria-label="الماركة" value={brandF} onChange={(e) => setBrandF(e.target.value as Brand | "all")} className="h-9 rounded-md border border-input bg-background px-2 text-sm"><option value="all">كل الماركات</option>{BRANDS.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}</select>
     </div>
     <Input aria-label="بحث" placeholder="بحث باسم المحطة أو الجوال" value={search} onChange={(e) => setSearch(e.target.value)} />
-    {d && <div className="grid grid-cols-3 gap-2 text-center text-sm">
-      <div className="rounded-xl border border-border p-2"><p className="text-xs text-muted-foreground">المحطات</p><b>{d.systems.length}</b></div>
-      <div className="rounded-xl border border-border p-2"><p className="text-xs text-muted-foreground">القدرة الكلية</p><b dir="ltr">{Math.round(d.systems.reduce((a, s) => a + Number(s.expected_daily_kwh ?? 0) / 5, 0))} kWp</b></div>
-      <div className="rounded-xl border border-border p-2"><p className="text-xs text-muted-foreground">إنتاج اليوم</p><b dir="ltr">{Math.round(d.latest.reduce((a, r) => a + Number(r.day_pv_kwh ?? 0), 0))} kWh</b></div>
+    {d && <div className="grid grid-cols-5 gap-1.5 text-center">
+      {([["المحطات", d.systems.length, "all"], ["تعمل", d.systems.filter((s) => stateOf(s.id, s.last_seen_at) === "ok").length, "ok"], ["تنبيه", d.systems.filter((s) => stateOf(s.id, s.last_seen_at) === "alert").length, "alert"], ["متوقفة", d.systems.filter((s) => stateOf(s.id, s.last_seen_at) === "offline").length, "offline"]] as const).map(([l, n, k]) => <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)} className={`rounded-xl border px-1 py-1.5 ${filter === k ? "border-primary" : "border-border"}`}><p className="text-[11px] text-muted-foreground">{l}</p><b className="text-sm">{n}</b></button>)}
+      <div className="rounded-xl border border-border px-1 py-1.5"><p className="text-[11px] text-muted-foreground">إنتاج اليوم</p><b className="text-sm" dir="ltr">{Math.round(d.latest.reduce((a, r) => a + Number(r?.day_pv_kwh ?? 0), 0)).toLocaleString("en")}</b></div>
     </div>}
     {syncMsg && <p role="status" className="text-sm">{syncMsg}</p>}
     {q.isLoading ? <p role="status" className="text-sm text-muted-foreground">جارٍ التحميل...</p> : q.isError ? <p role="alert" className="text-sm text-destructive">تعذر التحميل</p>
       : rows.length === 0 ? <p className="text-sm text-muted-foreground">لا توجد منظومات مربوطة بعد</p>
-      : rows.map((s) => { const st = stateOf(s.id, s.last_seen_at); return <button key={s.id} type="button" onClick={() => setOpen(s.id)} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl border border-border bg-card p-3 text-start hover:border-primary">
-        <span className="min-w-0"><span className="block truncate font-bold">{s.customer_name || s.customer_phone}</span><span className="block text-xs text-muted-foreground">{s.brand === "deye" ? "Deye" : "Solis"} · {s.station_id}</span></span>
-        <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-bold ${st === "alert" ? "bg-destructive/10 text-destructive" : st === "ok" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>{label[st]}</span>
+      : rows.map((s) => { const st = stateOf(s.id, s.last_seen_at); return <button key={s.id} type="button" onClick={() => setOpen(s.id)} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-start hover:border-primary">
+        <span className="min-w-0"><span className="block truncate text-sm font-bold">{s.customer_name || s.customer_phone}</span><span className="block text-xs text-muted-foreground">{s.brand === "deye" ? "Deye" : "Solis"} · {s.station_id}</span></span>
+        <span className="shrink-0 text-xs font-bold" dir="ltr">{(() => { const r = d?.latest.find((x) => x?.system_id === s.id); return r?.day_pv_kwh == null ? "—" : `${Math.round(Number(r.day_pv_kwh))} kWh`; })()}</span>
+        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${st === "alert" ? "bg-destructive/10 text-destructive" : st === "ok" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>{label[st]}</span>
       </button>; })}
     {adding && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center" onClick={() => setAdding(false)}>
       <div className="grid w-full max-w-sm gap-2 rounded-2xl bg-background p-4" onClick={(e) => e.stopPropagation()}>
