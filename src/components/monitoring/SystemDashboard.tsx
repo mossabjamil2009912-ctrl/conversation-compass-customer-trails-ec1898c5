@@ -24,7 +24,6 @@ export function SystemDashboard({ id, data, tariff, expected }: { id: string; da
       <Stat l="الإنتاج الآن" v={`${f(r?.pv_kw, 2)} kW`} />
       <Stat l="شحن البطارية" v={r?.soc == null ? "—" : `${f(r.soc, 0)}٪`} />
       <Stat l="الاستهلاك الآن" v={`${f(r?.load_kw, 2)} kW`} />
-      {tariff > 0 && <Stat l="توفير اليوم" v={`${f((today ?? 0) * tariff, 0)} ريال`} />}
       {expected != null && <Stat l="المتوقع يومياً" v={`${f(expected)} kWh`} />}
     </div>
     {days.length > 0 && <div className="rounded-2xl border border-border p-3">

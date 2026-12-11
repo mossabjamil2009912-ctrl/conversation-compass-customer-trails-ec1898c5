@@ -42,8 +42,8 @@ export function MonitoringAdmin({ pw }: { pw: string }) {
       <Button variant="outline" disabled={syncIt.isPending} onClick={() => syncIt.mutate()}>{syncIt.isPending ? "جارٍ المزامنة..." : "مزامنة محطات Solis"}</Button>
       <select aria-label="الحالة" value={filter} onChange={(e) => setFilter(e.target.value as Filter)} className="h-9 rounded-md border border-input bg-background px-2 text-sm">{(Object.keys(label) as Filter[]).map((k) => <option key={k} value={k}>{label[k]}</option>)}</select>
     </div>
-    <div role="group" aria-label="الماركة" className="grid grid-cols-2 gap-2">
-      {(["solis", "deye"] as Brand[]).map((b) => { const on = brandF === b, n = (d?.systems ?? []).filter((s) => s.brand === b).length; return <button key={b} type="button" aria-pressed={on} onClick={() => setBrandF(on ? "all" : b)} className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl border-2 px-3 py-2 text-start transition ${on ? "border-primary bg-primary text-primary-foreground shadow-md" : "border-border bg-card hover:border-primary/50"}`}><span className="min-w-0"><b className="block truncate text-base tracking-wide" dir="ltr">{b === "solis" ? "Solis" : "Deye"}</b><span className={`block truncate text-[11px] ${on ? "text-primary-foreground/80" : "text-muted-foreground"}`}>{b === "solis" ? "SolisCloud" : "Solarman"}</span></span><span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${on ? "bg-primary-foreground/20" : "bg-muted"}`}>{n}</span></button>; })}
+    <div role="group" aria-label="الماركة" className="flex gap-1.5">
+      {(["solis", "deye"] as Brand[]).map((b) => { const on = brandF === b, n = (d?.systems ?? []).filter((s) => s.brand === b).length; return <button key={b} type="button" aria-pressed={on} onClick={() => setBrandF(on ? "all" : b)} className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition ${on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-primary/50"}`}><span dir="ltr">{b === "solis" ? "Solis" : "Deye"}</span><span className={`rounded-full px-1.5 text-[10px] ${on ? "bg-primary-foreground/20" : "bg-muted"}`}>{n}</span></button>; })}
     </div>
     <Input aria-label="بحث" placeholder="بحث باسم المحطة أو الجوال" value={search} onChange={(e) => setSearch(e.target.value)} />
     {d && <div className="grid grid-cols-5 gap-1.5 text-center">
@@ -67,8 +67,7 @@ export function MonitoringAdmin({ pw }: { pw: string }) {
         <Input aria-label="رقم المحطة" placeholder={form.brand === "deye" ? "رقم المحطة في Solarman" : "رقم المحطة في Soliscloud"} value={form.stationId} onChange={set("stationId")} />
         {form.brand === "solis" && <Input aria-label="الرقم التسلسلي للإنفرتر" placeholder="الرقم التسلسلي للإنفرتر (SN)" value={form.serial} onChange={set("serial")} />}
         <Input aria-label="الإنتاج المتوقع يومياً" placeholder="الإنتاج المتوقع يومياً kWh (من دراسة الأداء)" inputMode="decimal" value={form.expected} onChange={set("expected")} />
-        <Input aria-label="سعر الكيلوواط" placeholder="سعر الكيلوواط بالريال (للتوفير)" inputMode="decimal" value={form.tariff} onChange={set("tariff")} />
-        {msg && <p role="status" className="text-sm">{msg}</p>}
+                {msg && <p role="status" className="text-sm">{msg}</p>}
         <div className="grid grid-cols-2 gap-2">
           <Button variant="outline" disabled={!form.stationId || tryIt.isPending} onClick={() => tryIt.mutate()}>{tryIt.isPending ? "جارٍ..." : "اختبار الربط"}</Button>
           <Button disabled={!form.stationId || !form.phone || keep.isPending} onClick={() => keep.mutate()}>حفظ</Button>

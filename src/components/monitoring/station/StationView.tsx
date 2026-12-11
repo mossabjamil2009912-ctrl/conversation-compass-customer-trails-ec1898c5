@@ -167,7 +167,7 @@ function Sim({ get, id, expectedDaily }: { get: Get; id: string; expectedDaily: 
 function Info({ o, customer, expectedDaily }: { o: O; customer?: string | undefined; expectedDaily: number | null }) {
   return <div className="grid grid-cols-2 gap-2 text-sm">
     <Row l="اسم المحطة" v={o.name} /><Row l="القدرة المركبة" v={`${f(o.capacityKwp)} kWp`} /><Row l="الموقع" v={o.address || "—"} /><Row l="تاريخ التشغيل" v={o.installDate || "—"} />
-    {customer && <Row l="العميل" v={customer} />}<Row l="الإنتاج المتوقع سنوياً" v={expectedDaily == null ? "—" : `${f(expectedDaily * 365, 0)} kWh`} />
+    {customer && <Row l="العميل" v={customer} />}
     {o.lat != null && o.lng != null && <iframe title="موقع المحطة" className="col-span-2 h-56 w-full rounded-2xl border border-border" src={`https://www.openstreetmap.org/export/embed.html?bbox=${o.lng - 0.01},${o.lat - 0.01},${o.lng + 0.01},${o.lat + 0.01}&marker=${o.lat},${o.lng}`} />}
   </div>;
 }
