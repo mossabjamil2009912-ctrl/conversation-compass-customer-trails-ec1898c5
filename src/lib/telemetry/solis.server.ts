@@ -70,3 +70,98 @@ export async function solisStations(): Promise<{ id: string; name: string; capac
   }
   return out;
 }
+
+// ---------- Full station view (charts, devices, alarms) ----------
+type R = Record<string, unknown>;
+const str = (v: unknown) => (v == null ? "" : String(v));
+const cache = new Map<string, { at: number; v: unknown }>();
+async function cached<T>(key: string, fn: () => Promise<T>, ms = 60_000): Promise<T> {
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < ms) return hit.v as T;
+  const v = await fn();
+  cache.set(key, { at: Date.now(), v });
+  return v;
+}
+const arr = (d: unknown): R[] => (Array.isArray(d) ? (d as R[]) : []);
+const records = (d: R): R[] => arr(((d["page"] ?? {}) as R)["records"] ?? d["records"]);
+
+export type StationOverview = {
+  name: string; capacityKwp: number | null; state: number; address: string; lat: number | null; lng: number | null; installDate: string;
+  powerKw: number | null; loadKw: number | null; gridKw: number | null; batteryKw: number | null; soc: number | null;
+  dayKwh: number | null; monthKwh: number | null; yearKwh: number | null; totalKwh: number | null;
+  dayLoadKwh: number | null; dayGridBuyKwh: number | null; dayGridSellKwh: number | null; updatedAt: string | null;
+};
+export async function solisOverview(id: string): Promise<StationOverview> {
+  return cached(`ov:${id}`, async () => {
+    const d = await call("/v1/api/stationDetail", { id });
+    const ts = num(d["dataTimestamp"]);
+    return {
+      name: str(d["stationName"] ?? d["sno"]), capacityKwp: num(d["capacity"]), state: Number(d["state"] ?? 0),
+      address: str(d["addr"] ?? d["regionStr"]), lat: num(d["latitude"]), lng: num(d["longitude"]),
+      installDate: ts == null && !d["fisGenerateTime"] ? "" : new Date(num(d["fisGenerateTime"]) ?? num(d["createDate"]) ?? 0).toISOString().slice(0, 10),
+      powerKw: kw(d["power"], d["powerStr"]), loadKw: kw(d["familyLoadPower"], d["familyLoadPowerStr"]),
+      gridKw: kw(d["psum"], d["psumStr"]), batteryKw: kw(d["batteryPower"], d["batteryPowerStr"]), soc: num(d["batteryPercent"]),
+      dayKwh: kwh(d["dayEnergy"], d["dayEnergyStr"]), monthKwh: kwh(d["monthEnergy"], d["monthEnergyStr"]),
+      yearKwh: kwh(d["yearEnergy"], d["yearEnergyStr"]), totalKwh: kwh(d["allEnergy"], d["allEnergyStr"]),
+      dayLoadKwh: kwh(d["homeLoadEnergy"], d["homeLoadEnergyStr"]), dayGridBuyKwh: kwh(d["gridPurchasedDayEnergy"], d["gridPurchasedDayEnergyStr"]),
+      dayGridSellKwh: kwh(d["gridSellDayEnergy"], d["gridSellDayEnergyStr"]), updatedAt: ts == null ? null : new Date(ts).toISOString(),
+    };
+  });
+}
+
+export type ChartPoint = { t: string; pv: number | null; load: number | null; grid: number | null; battery: number | null; soc: number | null; gen?: number | null };
+export type Range = "day" | "month" | "year" | "total";
+/** `date`: yyyy-MM-dd for day, yyyy-MM for month, yyyy for year. */
+export async function solisChart(id: string, range: Range, date: string): Promise<ChartPoint[]> {
+  return cached(`ch:${id}:${range}:${date}`, async () => {
+    if (range === "day") {
+      const d = await call("/v1/api/stationDay", { id, money: "", time: date, timeZone: 3 });
+      return arr(d).map((p) => {
+        const k = 0.001, w = (v: unknown) => { const n = num(v); return n == null ? null : Math.round(n * k * 100) / 100; };
+        return { t: str(p["timeStr"]).slice(0, 5), pv: w(p["power"]), load: (w(p["familyLoadPower"]) ?? 0) + (w(p["bypassLoadPower"]) ?? 0), grid: w(p["psum"]), battery: w(p["batteryPower"]), soc: num(p["batteryCapacitySoc"]), gen: w(p["generatorPower"]) };
+      });
+    }
+    const d = range === "month" ? await call("/v1/api/stationMonth", { id, money: "", month: date, timeZone: 3 })
+      : range === "year" ? await call("/v1/api/stationYear", { id, money: "", year: date, timeZone: 3 })
+      : await call("/v1/api/stationAll", { id, money: "", timeZone: 3 });
+    return arr(d).map((p) => ({ t: str(p["dateStr"] ?? p["year"] ?? p["date"]), pv: kwh(p["energy"], p["energyStr"]), load: kwh(p["consumeEnergy"] ?? p["homeLoadEnergy"], p["consumeEnergyStr"] ?? p["homeLoadEnergyStr"]), grid: kwh(p["gridPurchasedEnergy"], p["gridPurchasedEnergyStr"]), battery: kwh(p["batteryDischargeEnergy"], p["batteryDischargeEnergyStr"]), soc: null }));
+  }, range === "day" ? 120_000 : 600_000);
+}
+
+export type Device = {
+  kind: "inverter" | "logger"; sn: string; model: string; state: number; powerKw: number | null; dayKwh: number | null; totalKwh: number | null; tempC: number | null;
+  strings: { n: number; v: number | null; a: number | null; w: number | null }[];
+  phases: { n: number; v: number | null; a: number | null }[]; freq: number | null;
+  battery: { soc: number | null; soh: number | null; v: number | null; a: number | null; kw: number | null; tempC: number | null; type: string } | null;
+};
+export async function solisDevices(id: string): Promise<Device[]> {
+  return cached(`dev:${id}`, async () => {
+    const [inv, col] = await Promise.all([
+      call("/v1/api/inverterList", { stationId: id, pageNo: 1, pageSize: 100 }),
+      call("/v1/api/collectorList", { stationId: id, pageNo: 1, pageSize: 100 }).catch(() => ({} as R)),
+    ]);
+    const invs = await Promise.all(records(inv).map(async (r) => {
+      const d = await call("/v1/api/inverterDetail", { id: str(r["id"]), sn: str(r["sn"]) }).catch(() => r);
+      const strings = Array.from({ length: 32 }, (_, i) => i + 1).filter((n) => d[`uPv${n}`] != null && Number(d[`uPv${n}`]) > 0)
+        .map((n) => ({ n, v: num(d[`uPv${n}`]), a: num(d[`iPv${n}`]), w: num(d[`pow${n}`]) }));
+      const phases = [["uAc1", "iAc1"], ["uAc2", "iAc2"], ["uAc3", "iAc3"]].map(([u, a], i) => ({ n: i + 1, v: num(d[u!]), a: num(d[a!]) })).filter((p) => p.v != null && p.v > 0);
+      const hasBat = d["batteryCapacitySoc"] != null && d["batteryVoltage"] != null && Number(d["batteryVoltage"]) > 0;
+      return {
+        kind: "inverter" as const, sn: str(d["sn"] ?? r["sn"]), model: str(d["machine"] ?? d["model"] ?? r["productModel"]), state: Number(d["state"] ?? r["state"] ?? 0),
+        powerKw: kw(d["pac"], d["pacStr"]), dayKwh: kwh(d["eToday"], d["eTodayStr"]), totalKwh: kwh(d["eTotal"], d["eTotalStr"]), tempC: num(d["inverterTemperature"]),
+        strings, phases, freq: num(d["fac"]),
+        battery: hasBat ? { soc: num(d["batteryCapacitySoc"]), soh: num(d["batteryHealthSoh"]), v: num(d["batteryVoltage"]), a: num(d["bstteryCurrent"] ?? d["batteryCurrent"]), kw: kw(d["batteryPower"], d["batteryPowerStr"]), tempC: num(d["batteryTemperature"] ?? d["bmsTemperature"]), type: str(d["batteryType"] ?? d["batteryModel"]) } : null,
+      };
+    }));
+    const loggers = records(col).map((r) => ({ kind: "logger" as const, sn: str(r["sn"]), model: str(r["model"] ?? "Datalogger"), state: Number(r["state"] ?? 0), powerKw: null, dayKwh: null, totalKwh: null, tempC: null, strings: [], phases: [], freq: null, battery: null }));
+    return [...invs, ...loggers];
+  });
+}
+
+export type SolisAlarm = { code: string; msg: string; device: string; level: number; at: string; open: boolean };
+export async function solisAlarms(id: string): Promise<SolisAlarm[]> {
+  return cached(`al:${id}`, async () => {
+    const d = await call("/v1/api/alarmList", { stationId: id, pageNo: 1, pageSize: 50 });
+    return records(d).map((r) => ({ code: str(r["alarmCode"]), msg: str(r["alarmMsg"]), device: str(r["alarmDeviceSn"]), level: Number(r["alarmLevel"] ?? 1), at: new Date(num(r["alarmBeginTime"]) ?? Date.now()).toISOString(), open: Number(r["state"] ?? 0) !== 2 }));
+  });
+}

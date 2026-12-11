@@ -7,6 +7,7 @@ import { adminSyncSolis, adminRemoveSystem, adminSaveSystem, adminSystems, admin
 import { BRANDS, type Brand } from "@/lib/telemetry/types";
 import { useBackLayer } from "@/lib/use-back-layer";
 import { SystemDashboard } from "./SystemDashboard";
+import { StationView } from "./station/StationView";
 
 type Filter = "all" | "ok" | "alert" | "offline";
 
@@ -18,7 +19,7 @@ export function MonitoringAdmin({ pw }: { pw: string }) {
   const q = useQuery({ queryKey: ["admin-systems"], queryFn: () => list({ data: { pw } }) });
   const [adding, setAdding] = useState(false), [open, setOpen] = useState<string | null>(null), [filter, setFilter] = useState<Filter>("all"), [brandF, setBrandF] = useState<Brand | "all">("all");
   const [form, setForm] = useState({ name: "", phone: "", brand: "deye" as Brand, stationId: "", serial: "", expected: "", tariff: "" });
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useState(""), [search, setSearch] = useState("");
   useBackLayer(adding || open !== null, () => { setAdding(false); setOpen(null); });
   const link = { pw, brand: form.brand, stationId: form.stationId, serial: form.serial };
   const tryIt = useMutation({ mutationFn: () => test({ data: link }), onSuccess: (r) => setMsg(r.ok ? `تم الاتصال ✓ — الإنتاج الآن ${r.reading.pvKw ?? "—"} kW، البطارية ${r.reading.soc ?? "—"}٪` : `فشل الاتصال: ${r.error}`) });
@@ -32,7 +33,7 @@ export function MonitoringAdmin({ pw }: { pw: string }) {
   const d = q.data;
   const stateOf = (id: string, seen: string | null): Filter => d?.alerts.some((a) => a.system_id === id) ? "alert" : seen && Date.now() - Date.parse(seen) < 6 * 3.6e6 ? "ok" : "offline";
   const label: Record<Filter, string> = { all: "الكل", ok: "تعمل", alert: "تنبيه", offline: "غير متصلة" };
-  const rows = (d?.systems ?? []).filter((s) => (filter === "all" || stateOf(s.id, s.last_seen_at) === filter) && (brandF === "all" || s.brand === brandF));
+  const rows = (d?.systems ?? []).filter((s) => (filter === "all" || stateOf(s.id, s.last_seen_at) === filter) && (brandF === "all" || s.brand === brandF) && (!search || `${s.customer_name} ${s.customer_phone} ${s.station_id}`.includes(search.trim())));
   const sel = d?.systems.find((s) => s.id === open);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm({ ...form, [k]: e.target.value });
   return <div dir="rtl" className="mx-auto grid w-full max-w-2xl gap-3 p-3">
@@ -42,6 +43,12 @@ export function MonitoringAdmin({ pw }: { pw: string }) {
       <select aria-label="الحالة" value={filter} onChange={(e) => setFilter(e.target.value as Filter)} className="h-9 rounded-md border border-input bg-background px-2 text-sm">{(Object.keys(label) as Filter[]).map((k) => <option key={k} value={k}>{label[k]}</option>)}</select>
       <select aria-label="الماركة" value={brandF} onChange={(e) => setBrandF(e.target.value as Brand | "all")} className="h-9 rounded-md border border-input bg-background px-2 text-sm"><option value="all">كل الماركات</option>{BRANDS.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}</select>
     </div>
+    <Input aria-label="بحث" placeholder="بحث باسم المحطة أو الجوال" value={search} onChange={(e) => setSearch(e.target.value)} />
+    {d && <div className="grid grid-cols-3 gap-2 text-center text-sm">
+      <div className="rounded-xl border border-border p-2"><p className="text-xs text-muted-foreground">المحطات</p><b>{d.systems.length}</b></div>
+      <div className="rounded-xl border border-border p-2"><p className="text-xs text-muted-foreground">القدرة الكلية</p><b dir="ltr">{Math.round(d.systems.reduce((a, s) => a + Number(s.expected_daily_kwh ?? 0) / 5, 0))} kWp</b></div>
+      <div className="rounded-xl border border-border p-2"><p className="text-xs text-muted-foreground">إنتاج اليوم</p><b dir="ltr">{Math.round(d.latest.reduce((a, r) => a + Number(r.day_pv_kwh ?? 0), 0))} kWh</b></div>
+    </div>}
     {syncMsg && <p role="status" className="text-sm">{syncMsg}</p>}
     {q.isLoading ? <p role="status" className="text-sm text-muted-foreground">جارٍ التحميل...</p> : q.isError ? <p role="alert" className="text-sm text-destructive">تعذر التحميل</p>
       : rows.length === 0 ? <p className="text-sm text-muted-foreground">لا توجد منظومات مربوطة بعد</p>
@@ -67,9 +74,11 @@ export function MonitoringAdmin({ pw }: { pw: string }) {
       </div>
     </div>}
     {sel && d && <div className="fixed inset-0 z-50 overflow-y-auto bg-background p-4">
-      <div className="mx-auto grid max-w-md gap-3">
+      <div className="mx-auto grid max-w-2xl gap-3">
         <div className="flex items-center justify-between"><h2 className="font-bold">{sel.customer_name || sel.customer_phone}</h2><Button variant="ghost" onClick={() => setOpen(null)}>إغلاق</Button></div>
-        <SystemDashboard id={sel.id} data={d} tariff={Number(sel.tariff_per_kwh)} expected={sel.expected_daily_kwh == null ? null : Number(sel.expected_daily_kwh)} />
+        {sel.brand === "solis"
+          ? <StationView systemId={sel.id} pw={pw} name={sel.customer_name || sel.station_id} customer={sel.customer_phone || undefined} tariff={Number(sel.tariff_per_kwh)} expectedDaily={sel.expected_daily_kwh == null ? null : Number(sel.expected_daily_kwh)} />
+          : <SystemDashboard id={sel.id} data={d} tariff={Number(sel.tariff_per_kwh)} expected={sel.expected_daily_kwh == null ? null : Number(sel.expected_daily_kwh)} />}
         <Button variant="destructive" onClick={() => { if (confirm("إلغاء ربط هذه المنظومة؟")) del.mutate(sel.id); }}>إلغاء الربط</Button>
       </div>
     </div>}
