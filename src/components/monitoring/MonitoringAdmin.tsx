@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { adminRemoveSystem, adminSaveSystem, adminSystems, adminTestSystem } from "@/lib/monitoring.functions";
+import { adminSyncSolis, adminRemoveSystem, adminSaveSystem, adminSystems, adminTestSystem } from "@/lib/monitoring.functions";
 import { BRANDS, type Brand } from "@/lib/telemetry/types";
 import { useBackLayer } from "@/lib/use-back-layer";
 import { SystemDashboard } from "./SystemDashboard";
@@ -13,7 +13,8 @@ type Filter = "all" | "ok" | "alert" | "offline";
 /** Staff: link customers' inverters and see every system's state. */
 export function MonitoringAdmin({ pw }: { pw: string }) {
   const qc = useQueryClient();
-  const list = useServerFn(adminSystems), test = useServerFn(adminTestSystem), save = useServerFn(adminSaveSystem), remove = useServerFn(adminRemoveSystem);
+  const list = useServerFn(adminSystems), test = useServerFn(adminTestSystem), save = useServerFn(adminSaveSystem), remove = useServerFn(adminRemoveSystem), sync = useServerFn(adminSyncSolis);
+  const [syncMsg, setSyncMsg] = useState("");
   const q = useQuery({ queryKey: ["admin-systems"], queryFn: () => list({ data: { pw } }) });
   const [adding, setAdding] = useState(false), [open, setOpen] = useState<string | null>(null), [filter, setFilter] = useState<Filter>("all"), [brandF, setBrandF] = useState<Brand | "all">("all");
   const [form, setForm] = useState({ name: "", phone: "", brand: "deye" as Brand, stationId: "", serial: "", expected: "", tariff: "" });
@@ -27,6 +28,7 @@ export function MonitoringAdmin({ pw }: { pw: string }) {
     onError: (e) => setMsg(e instanceof Error ? e.message : "تعذر الحفظ"),
   });
   const del = useMutation({ mutationFn: (id: string) => remove({ data: { pw, id } }), onSuccess: () => { setOpen(null); void qc.invalidateQueries({ queryKey: ["admin-systems"] }); } });
+  const syncIt = useMutation({ mutationFn: () => sync({ data: { pw } }), onSuccess: (r) => { setSyncMsg(r.ok ? `تمت المزامنة: ${r.total} محطة في الحساب، أُضيفت ${r.added} جديدة` : r.error); void qc.invalidateQueries({ queryKey: ["admin-systems"] }); } });
   const d = q.data;
   const stateOf = (id: string, seen: string | null): Filter => d?.alerts.some((a) => a.system_id === id) ? "alert" : seen && Date.now() - Date.parse(seen) < 6 * 3.6e6 ? "ok" : "offline";
   const label: Record<Filter, string> = { all: "الكل", ok: "تعمل", alert: "تنبيه", offline: "غير متصلة" };
@@ -36,9 +38,11 @@ export function MonitoringAdmin({ pw }: { pw: string }) {
   return <div dir="rtl" className="mx-auto grid w-full max-w-2xl gap-3 p-3">
     <div className="flex flex-wrap items-center gap-2">
       <Button onClick={() => { setAdding(true); setMsg(""); }}>ربط منظومة عميل</Button>
+      <Button variant="outline" disabled={syncIt.isPending} onClick={() => syncIt.mutate()}>{syncIt.isPending ? "جارٍ المزامنة..." : "مزامنة محطات Solis"}</Button>
       <select aria-label="الحالة" value={filter} onChange={(e) => setFilter(e.target.value as Filter)} className="h-9 rounded-md border border-input bg-background px-2 text-sm">{(Object.keys(label) as Filter[]).map((k) => <option key={k} value={k}>{label[k]}</option>)}</select>
       <select aria-label="الماركة" value={brandF} onChange={(e) => setBrandF(e.target.value as Brand | "all")} className="h-9 rounded-md border border-input bg-background px-2 text-sm"><option value="all">كل الماركات</option>{BRANDS.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}</select>
     </div>
+    {syncMsg && <p role="status" className="text-sm">{syncMsg}</p>}
     {q.isLoading ? <p role="status" className="text-sm text-muted-foreground">جارٍ التحميل...</p> : q.isError ? <p role="alert" className="text-sm text-destructive">تعذر التحميل</p>
       : rows.length === 0 ? <p className="text-sm text-muted-foreground">لا توجد منظومات مربوطة بعد</p>
       : rows.map((s) => { const st = stateOf(s.id, s.last_seen_at); return <button key={s.id} type="button" onClick={() => setOpen(s.id)} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl border border-border bg-card p-3 text-start hover:border-primary">

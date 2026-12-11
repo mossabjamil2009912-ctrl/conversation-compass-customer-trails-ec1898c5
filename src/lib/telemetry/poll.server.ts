@@ -2,7 +2,7 @@ import type { Brand, Reading } from "./types";
 import { activeAlerts, ALERT_LABELS, EMPTY_SOC, type AlertKind } from "./alerts";
 
 export async function readSystem(brand: Brand, stationId: string, serial: string): Promise<Reading> {
-  if (brand === "solis") return (await import("./solis.server")).solisReading(serial || stationId);
+  if (brand === "solis") { const m = await import("./solis.server"); return serial ? m.solisReading(serial) : m.solisStationReading(stationId); }
   return (await import("./deye.server")).deyeReading(stationId);
 }
 

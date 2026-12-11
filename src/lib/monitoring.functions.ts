@@ -80,3 +80,26 @@ export const adminRemoveSystem = createServerFn({ method: "POST" })
     await db.from("monitored_systems").delete().eq("id", data.id);
     return { ok: true };
   });
+
+/** Pull every station from the ACTES Soliscloud account; already-linked stations keep their customer. */
+export const adminSyncSolis = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ pw: Pw }).parse(d))
+  .handler(async ({ data }) => {
+    await admin(data.pw);
+    const { solisStations } = await import("./telemetry/solis.server");
+    const { supabaseAdmin: db } = await import("@/lib/db.server");
+    let stations: Awaited<ReturnType<typeof solisStations>>;
+    try { stations = await solisStations(); }
+    catch (e) { console.error("solis sync", e); return { ok: false as const, error: "تعذر الاتصال بحساب Solis" }; }
+    const { data: have } = await db.from("monitored_systems").select("station_id").eq("brand", "solis");
+    const known = new Set((have ?? []).map((r) => r.station_id));
+    const fresh = stations.filter((s) => !known.has(s.id));
+    if (fresh.length) {
+      const { error } = await db.from("monitored_systems").insert(fresh.map((s) => ({
+        customer_phone: "", customer_name: s.name, brand: "solis", station_id: s.id, serial: "",
+        expected_daily_kwh: s.capacityKwp ? Math.round(s.capacityKwp * 5) : null, tariff_per_kwh: 0, active: true,
+      })));
+      if (error) { console.error("solis sync insert", error); return { ok: false as const, error: "تعذر حفظ المحطات" }; }
+    }
+    return { ok: true as const, total: stations.length, added: fresh.length };
+  });
