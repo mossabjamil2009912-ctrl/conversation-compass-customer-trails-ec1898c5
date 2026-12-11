@@ -46,7 +46,14 @@ const kwh = (v: unknown, unit: unknown) => { const n = num(v); if (n == null) re
 export async function solisStationReading(stationId: string): Promise<Reading> {
   const d = await call("/v1/api/stationDetail", { id: stationId });
   const faults: string[] = [];
-  if (Number(d["state"]) === 3) faults.push(String(d["alarmMsg"] ?? "تنبيه من المحطة"));
+  if (Number(d["state"]) === 3) {
+    const { alarmAr } = await import("@/components/monitoring/station/station-utils");
+    const open = (await solisAlarms(stationId)).filter((a) => a.open);
+    const seen = new Map<string, string[]>();
+    for (const a of open) { const k = alarmAr(a.msg); seen.set(k, [...(seen.get(k) ?? []), a.device].filter(Boolean)); }
+    for (const [k, devs] of seen) faults.push(devs.length ? `${k} — ${devs.length} جهاز: ${devs.join("، ")}` : k);
+    if (!faults.length && d["alarmMsg"]) faults.push(alarmAr(String(d["alarmMsg"])));
+  }
   return {
     ts: new Date(num(d["dataTimestamp"]) ?? Date.now()).toISOString(),
     pvKw: kw(d["power"], d["powerStr"]),

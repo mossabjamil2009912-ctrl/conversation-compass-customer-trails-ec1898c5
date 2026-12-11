@@ -47,7 +47,7 @@ async function syncAlerts(s: Sys, want: Map<AlertKind, string>) {
   const openKinds = new Set((open ?? []).map((a) => a.kind));
   for (const a of open ?? []) if (!want.has(a.kind as AlertKind)) await db.from("system_alerts").update({ resolved_at: new Date().toISOString() }).eq("id", a.id);
   for (const [kind, detail] of want) {
-    if (openKinds.has(kind)) continue;
+    if (openKinds.has(kind)) { await db.from("system_alerts").update({ detail }).eq("system_id", s.id).eq("kind", kind).is("resolved_at", null); continue; }
     const { error } = await db.from("system_alerts").insert({ system_id: s.id, kind, detail });
     if (error) continue;
     if (kind === "fault" || kind === "low_output") await notifyCustomer(s, kind, detail);
