@@ -32,3 +32,11 @@ Summary of every request and decision so far, in order. Rules live in `AGENTS.md
 - Verify BCU/EBC/BDC counts for 3–5 inverter HV systems.
 - dcRatio 1.3 and lvMaxKw 40 still provisional.
 - Publish after code changes so the bot/app use them.
+
+## Update 2026-12-11 (latest session)
+- Commercial path: existing-source step after consumption («لدي منظومة سابقة» / «لدي مولد أو كهرباء» / «لا يوجد»); previous system subtracts from need, generator option reduces need 50/70/90%. Manual system form has optional previous-system button (note only).
+- PVsyst renamed «دراسة الأداء السنوي» with new logo; old ACTES logos removed from that report; faint ACTES watermark on every PDF; SLD defaults to light.
+- Customer station monitoring (SolisCloud account sync every 3 min while screen open + 15-min poll job): live power-flow first screen, tabs (overview, charts, simulation, devices, battery, alarms, info), Solis/Deye filter buttons, no estimated numbers ever («—» or hidden), alerts always labelled «تنبيه» (red = fault, orange = warning) and tapping shows the real SolisCloud alarm text in Arabic.
+- Zhamran station display name: «ظمران سنتر (سعوان - صنعاء)».
+- Proposed next (not built): more realistic power flow — SOC battery gauge, day/night panel state, inverter status LED, flowing light particles, energy status bar.
+- Secrets to re-enter on a new account also include SOLIS_KEY_ID / SOLIS_KEY_SECRET (and Solarman keys for Deye when available).
