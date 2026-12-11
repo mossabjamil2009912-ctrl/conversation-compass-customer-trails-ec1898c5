@@ -16,7 +16,7 @@ const TABS: { id: Tab; l: string }[] = [
 ];
 const f = (n: number | null | undefined, d = 1) => (n == null ? "—" : Number(n).toLocaleString("en", { maximumFractionDigits: d }));
 const C = { pv: "var(--primary)", load: "var(--foreground)", grid: "oklch(0.6 0.15 250)", battery: "oklch(0.65 0.17 145)", gen: "oklch(0.7 0.16 70)" };
-const STATE: Record<number, { t: string; c: string }> = { 1: { t: "متصلة", c: "bg-primary/10 text-primary" }, 2: { t: "غير متصلة", c: "bg-muted text-muted-foreground" }, 3: { t: "تنبيه", c: "bg-destructive/10 text-destructive" } };
+const STATE: Record<number, { t: string; c: string }> = { 1: { t: "متصلة", c: "bg-primary/10 text-primary" }, 2: { t: "غير متصلة", c: "bg-muted text-muted-foreground" }, 3: { t: "تنبيه", c: "bg-orange-500/10 text-orange-600" } };
 
 /** SolisCloud-equivalent station screen in the ACTES identity. `pw` absent = customer read-only. */
 export function StationView({ systemId, pw, name, expectedDaily, customer }: { systemId: string; pw?: string; name: string; expectedDaily: number | null; tariff: number; customer?: string | undefined }) {
@@ -89,7 +89,7 @@ function Charts({ get, id }: { get: Get; id: string }) {
   const L: Record<keyof typeof show, string> = { pv: "الإنتاج", load: "الاستهلاك", battery: "البطارية", grid: "الشبكة", gen: "المولد" };
   const keys = (Object.keys(show) as (keyof typeof show)[]).filter((k) => show[k] && (range === "day" || k !== "gen"));
   return <div className="grid gap-2">
-    <div className="grid grid-cols-4 gap-1">{(["day", "month", "year", "total"] as Range[]).map((r) => <button key={r} type="button" onClick={() => pick(r)} className={`rounded-lg py-1.5 text-sm font-bold ${range === r ? "bg-primary text-primary-foreground" : "bg-muted"}`}>{{ day: "يوم", month: "شهر", year: "سنة", total: "الكل" }[r]}</button>)}</div>
+    <div className="grid grid-cols-4 gap-1">{(["day", "month", "year", "total"] as Range[]).map((r) => <button key={r} type="button" onClick={() => pick(r)} className={`rounded-md py-1 text-xs font-bold ${range === r ? "bg-primary text-primary-foreground" : "bg-muted"}`}>{{ day: "يوم", month: "شهر", year: "سنة", total: "الكل" }[r]}</button>)}</div>
     {range !== "total" && <div className="flex items-center justify-between gap-2">
       <button type="button" aria-label="السابق" onClick={() => setDate(shiftDate(range, date, -1))} className="rounded-full p-2 hover:bg-muted"><ChevronRight className="h-5 w-5" /></button>
       <input aria-label="التاريخ" type={range === "day" ? "date" : range === "month" ? "month" : "number"} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="h-9 rounded-md border border-input bg-background px-2 text-sm" dir="ltr" />
@@ -147,8 +147,8 @@ function Alarms({ get, id }: { get: Get; id: string }) {
   if (q.data && !q.data.ok) return <p role="alert" className="text-sm text-destructive">{q.data.error}</p>;
   const list = [...(q.data?.ok ? q.data.alarms ?? [] : [])].sort((x, y) => Number(y.open) - Number(x.open) || Date.parse(y.at) - Date.parse(x.at));
   if (!list.length) return <p className="text-sm text-muted-foreground">لا توجد تنبيهات</p>;
-  return <div className="grid gap-2">{list.map((a, i) => <div key={i} className={`rounded-xl border px-3 py-2 text-sm ${a.open ? "border-destructive/40" : "border-border opacity-70"}`}>
-    <div className="flex items-center justify-between gap-2"><b>{alarmAr(a.msg)}</b><span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${a.open ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground"}`}>{a.open ? "قائم" : "انتهى"}</span></div>
+  return <div className="grid gap-2">{list.map((a, i) => <div key={i} className={`rounded-xl border px-3 py-2 text-sm ${!a.open ? "border-border opacity-70" : a.level >= 3 ? "border-red-600/40" : "border-orange-500/40"}`}>
+    <div className="flex items-center justify-between gap-2"><b>{alarmAr(a.msg)}</b><span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${!a.open ? "bg-muted text-muted-foreground" : a.level >= 3 ? "bg-red-600/10 text-red-600" : "bg-orange-500/10 text-orange-600"}`}>{!a.open ? "انتهى" : a.level >= 3 ? "خطر" : "تنبيه"}</span></div>
     <p className="text-xs text-muted-foreground" dir="ltr">{a.code} · {a.device} · {new Date(a.at).toLocaleString("ar")}</p>
   </div>)}</div>;
 }
