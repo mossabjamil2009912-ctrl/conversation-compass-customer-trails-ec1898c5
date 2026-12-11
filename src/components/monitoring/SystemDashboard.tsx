@@ -15,7 +15,7 @@ export function SystemDashboard({ id, data, tariff, expected }: { id: string; da
   const today = r?.day_pv_kwh ?? days.at(-1)?.pv_kwh ?? null;
   const fresh = r && Date.now() - Date.parse(r.ts) < 2 * 3.6e6;
   const max = Math.max(1, ...days.map((d) => Math.max(Number(d.pv_kwh), Number(d.expected_kwh ?? 0))));
-  const status = alerts.length ? alerts.some((a) => a.kind === "fault") ? { t: "خطر", c: "bg-red-600/10 text-red-600" } : { t: "تنبيه", c: "bg-orange-500/10 text-orange-600" } : fresh ? { t: "المنظومة تعمل", c: "bg-primary/10 text-primary" } : { t: "بانتظار الاتصال", c: "bg-muted text-muted-foreground" };
+  const status = alerts.length ? alerts.some((a) => a.kind === "fault") ? { t: "تنبيه", c: "bg-red-600/10 text-red-600" } : { t: "تنبيه", c: "bg-orange-500/10 text-orange-600" } : fresh ? { t: "المنظومة تعمل", c: "bg-primary/10 text-primary" } : { t: "بانتظار الاتصال", c: "bg-muted text-muted-foreground" };
   return <div className="grid gap-3">
     <div className={`rounded-2xl p-4 text-center text-lg font-bold ${status.c}`}>{status.t}</div>
     {alerts.map((a) => <p key={a.id} role="alert" className={`rounded-xl border p-3 text-sm ${a.kind === "fault" ? "border-red-600/40 text-red-700" : "border-orange-500/40 text-orange-700"}`}><b>{ALERT_LABELS[a.kind as AlertKind] ?? a.kind}</b> — {a.detail}</p>)}

@@ -32,7 +32,7 @@ export function StationView({ systemId, pw, name, expectedDaily, customer }: { s
   const openAl = (al.data?.ok ? al.data.alarms ?? [] : []).filter((a) => a.open);
   const danger = openAl.some((a) => a.level >= 3);
   const [why, setWhy] = useState(false);
-  const st = danger ? { t: "خطر", c: "bg-red-600/10 text-red-600" } : openAl.length && o?.state !== 2 ? STATE[3]! : STATE[o?.state ?? 0] ?? { t: "—", c: "bg-muted" };
+  const st = danger ? { t: "تنبيه", c: "bg-red-600/10 text-red-600" } : openAl.length && o?.state !== 2 ? STATE[3]! : STATE[o?.state ?? 0] ?? { t: "—", c: "bg-muted" };
   const hasIssue = danger || openAl.length > 0 || o?.state === 3;
   return <div dir="rtl" className="grid gap-3">
     <div className="sticky top-0 z-10 -mx-1 grid gap-2 bg-background/95 px-1 pb-2 pt-1 backdrop-blur">
@@ -156,7 +156,7 @@ function Alarms({ get, id }: { get: Get; id: string }) {
   const list = [...(q.data?.ok ? q.data.alarms ?? [] : [])].sort((x, y) => Number(y.open) - Number(x.open) || Date.parse(y.at) - Date.parse(x.at));
   if (!list.length) return <p className="text-sm text-muted-foreground">لا توجد تنبيهات</p>;
   return <div className="grid gap-2">{list.map((a, i) => <div key={i} className={`rounded-xl border px-3 py-2 text-sm ${!a.open ? "border-border opacity-70" : a.level >= 3 ? "border-red-600/40" : "border-orange-500/40"}`}>
-    <div className="flex items-center justify-between gap-2"><b>{alarmAr(a.msg)}</b><span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${!a.open ? "bg-muted text-muted-foreground" : a.level >= 3 ? "bg-red-600/10 text-red-600" : "bg-orange-500/10 text-orange-600"}`}>{!a.open ? "انتهى" : a.level >= 3 ? "خطر" : "تنبيه"}</span></div>
+    <div className="flex items-center justify-between gap-2"><b>{alarmAr(a.msg)}</b><span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${!a.open ? "bg-muted text-muted-foreground" : a.level >= 3 ? "bg-red-600/10 text-red-600" : "bg-orange-500/10 text-orange-600"}`}>{!a.open ? "انتهى" : "تنبيه"}</span></div>
     <p className="text-xs text-muted-foreground" dir="ltr">{a.code} · {a.device} · {new Date(a.at).toLocaleString("ar")}</p>
   </div>)}</div>;
 }
